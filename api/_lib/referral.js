@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { sb, q } from './db.js';
 import { httpError } from './auth.js';
 import { getPackage, PERIOD_DAYS, applyPackage } from './packages.js';
+import { assertFeaturedOpen } from './featured.js';
 
 export const genCode = () => Array.from(crypto.randomBytes(8), (b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('');
 
@@ -29,6 +30,7 @@ export async function redeem(user, { packageId }) {
   const pkg = await getPackage(packageId);
   if (!pkg || !pkg.is_active || !pkg.referral_points_required) throw httpError(400, 'This plan cannot be redeemed with points.');
   if (pkg.type !== user.role) throw httpError(400, 'This plan is not for your account type.');
+  if (pkg.is_featured) await assertFeaturedOpen();
   const u = (await sb(`users?id=eq.${q(user.id)}&select=*&limit=1`))?.[0];
   const free = u.package_id === 'regular-free' || u.package_id === 'provider-free';
   if (!free) throw httpError(409, 'You have an active plan. Redeem after it expires.');

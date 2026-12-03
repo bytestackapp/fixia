@@ -8,6 +8,7 @@ import { getPackage, calcUpgrade, notify } from '../packages.js';
 import { stats as refStats } from '../referral.js';
 import { settings } from '../settings.js';
 import { mail } from '../mail.js';
+import { poolFull, hideFeatured, assertFeaturedOpen, startCycle } from '../featured.js';
 
 const providerRow = async (user) => (await sb(`providers?user_id=eq.${q(user.id)}&limit=1`))?.[0] || null;
 const parsed = (s) => { try { return JSON.parse(s) || {}; } catch { return {}; } };
@@ -17,16 +18,24 @@ export const emailOfRequest = (subject, value) => (subject === 'Email Change' ? 
 export async function profile(user) {
   const u = (await sb(`users?id=eq.${q(user.id)}&select=*&limit=1`))?.[0];
   const prov = user.role === 'provider' ? await providerRow(user) : null;
-  const [pkg, pending, ref] = await Promise.all([
+  const [pkg, pending, ref, s] = await Promise.all([
     getPackage(u.package_id),
     sb(`upgrade_requests?user_id=eq.${q(user.id)}&status=eq.pending&limit=1`).then((r) => r?.[0] || null),
     user.role === 'admin' ? null : refStats(user.id),
+    settings(),
   ]);
+  const used = prov?.featured_impressions || 0, quota = prov?.featured_quota || 0;
+  const planLive = !u.subscription_end || new Date(u.subscription_end) > new Date();
+  const featured = prov && {
+    eligible: !!pkg?.is_featured, active: !!prov.is_featured, elite: !!prov.is_elite, used, quota,
+    renewPoints: parseInt(s.featured_renew_points) || 0,
+    canRenew: !!pkg?.is_featured && planLive && !prov.is_featured && quota > 0 && used >= quota,
+  };
   return {
     account: { firstName: u.first_name, lastName: u.last_name, username: u.username, email: u.email, phone: u.phone || '', createdAt: u.created_at, subscriptionStart: u.subscription_start, subscriptionEnd: u.subscription_end, paymentStatus: u.payment_status, avatarUrl: u.avatar_url },
     plan: pkg && { id: pkg.id, name: pkg.name, price: pkg.price, period: pkg.period, listingLimit: pkg.listing_limit, bookingLimit: pkg.booking_limit, adsFree: pkg.ads_free },
     pendingUpgrade: pending && { packageId: pending.new_package_id, reference: pending.payment_reference },
-    provider: prov && { id: prov.id, bizName: prov.biz_name, bizDesc: prov.biz_desc || '', status: prov.status, isElite: !!prov.is_elite, avgRating: prov.avg_rating, totalRatings: prov.total_ratings, region: prov.region_name, province: prov.province_name, city: prov.city_name, barangay: prov.barangay_name, street: prov.street_addr },
+    provider: prov && { id: prov.id, bizName: prov.biz_name, bizDesc: prov.biz_desc || '', status: prov.status, isElite: !!prov.is_elite, avgRating: prov.avg_rating, totalRatings: prov.total_ratings, region: prov.region_name, province: prov.province_name, city: prov.city_name, barangay: prov.barangay_name, street: prov.street_addr, featured },
     referral: ref,
   };
 }
@@ -75,7 +84,26 @@ export async function removeAvatar(user) {
 /* ── plans ── */
 export async function plans(user) {
   const type = user.role === 'provider' ? 'provider' : 'regular';
-  return { items: (await sb(`packages?type=eq.${type}&is_active=eq.true&order=sort_order.asc&select=id,name,price,period,icon,popular,badge_label,features,listing_limit,booking_limit,ads_free,referral_points_required`)) || [] };
+  const rows = (await sb(`packages?type=eq.${type}&is_active=eq.true&order=sort_order.asc&select=id,name,price,period,icon,popular,badge_label,features,listing_limit,booking_limit,ads_free,referral_points_required,is_featured`)) || [];
+  return { items: await hideFeatured(rows, user.package_id) };
+}
+
+/* ── feature my shop again, paid with referral points ── */
+export async function featuredRenew(user) {
+  const prov = await providerRow(user);
+  if (!prov || prov.status !== 'approved') throw httpError(403, 'Your account must be approved first.');
+  const [pkg, u] = await Promise.all([getPackage(prov.package_id), sb(`users?id=eq.${q(user.id)}&select=referral_points,subscription_end&limit=1`).then((r) => r?.[0])]);
+  if (!pkg?.is_featured) throw httpError(400, 'Your plan does not include featured placement.');
+  if (u.subscription_end && new Date(u.subscription_end) < new Date()) throw httpError(400, 'Your plan has ended. Renew your plan first.');
+  const finished = !prov.is_featured && (prov.featured_quota || 0) > 0 && (prov.featured_impressions || 0) >= prov.featured_quota;
+  if (!finished) throw httpError(409, 'You can feature your shop again only after your appearances are used up.');
+  const cost = parseInt((await settings()).featured_renew_points) || 0;
+  if (cost <= 0) throw httpError(400, 'Renewing with points is not available right now.');
+  if ((u.referral_points || 0) < cost) throw httpError(400, `You need ${cost} points. You have ${u.referral_points || 0}.`);
+  if (await poolFull()) throw httpError(409, 'Featured spots are full right now. Please try again later. Your points were not used.');
+  await sb(`users?id=eq.${q(user.id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { referral_points: u.referral_points - cost } });
+  await startCycle(prov.id);
+  return { points: u.referral_points - cost };
 }
 
 export async function upgradeCalc(user, { packageId }) {
@@ -223,6 +251,7 @@ export async function upgradeManual(user, { packageId, method, reference, amount
   if (user.role === 'provider' && u.payment_status === 'awaiting' && u.package_id === pkg.id) {
     await sb(`users?id=eq.${q(user.id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { ...body, payment_status: 'pending' } });
   } else {
+	if (pkg.is_featured) await assertFeaturedOpen();
     if ((await sb(`upgrade_requests?user_id=eq.${q(user.id)}&status=eq.pending&select=id&limit=1`))?.length) throw httpError(409, 'You already have an upgrade waiting for review.');
     const cur = await getPackage(u.package_id), calc = calcUpgrade(u, cur, pkg);
     const prov = user.role === 'provider' ? await providerRow(user) : null;

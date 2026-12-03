@@ -10,6 +10,7 @@ import { credit } from '../referral.js';
 import { settings, setSetting } from '../settings.js';
 import { resetFees } from '../fees.js';
 import { getPackage, applyPackage, notify, PERIOD_DAYS } from '../packages.js';
+import { startCycle } from '../featured.js';
 
 const patch = (path, body) => sb(path, { method: 'PATCH', prefer: 'return=minimal', body });
 const del = (path) => sb(path, { method: 'DELETE', prefer: 'return=minimal' });
@@ -186,16 +187,25 @@ A['ad.batches'] = async () => {
   const items = [...done, ...old].sort((x, y) => new Date(y.completed_at || y.started_at) - new Date(x.completed_at || x.started_at));
   return { items, ads: (ads || []).map(({ id, title, advertiser, type }) => ({ id, title, advertiser, type })) };
 };
-A['rotation.stats'] = async () => ({ items: (await sb('providers?or=(is_featured.eq.true,featured_impressions.gt.0)&select=id,biz_name,is_elite,is_featured,avg_rating,package_id,featured_impressions,featured_quota&order=featured_impressions.desc')) || [] });
-A['rotation.reactivate'] = async (_a, { id } = {}) => {
-  const quota = parseInt((await settings()).featured_impression_quota) || 200;
-  const done = id ? [{ id }] : (await sb('providers?is_featured=eq.false&featured_quota=gt.0&select=id')) || [];
-  for (const p of done) await patch(`providers?id=eq.${q(p.id)}`, { is_featured: true, featured_impressions: 0, featured_quota: quota });
-  return { count: done.length };
+A['rotation.stats'] = async () => {
+  const items = (await sb('providers?or=(is_featured.eq.true,is_elite.eq.true,featured_impressions.gt.0)&select=id,biz_name,is_elite,is_featured,avg_rating,package_id,featured_impressions,featured_quota,status&order=featured_impressions.desc&limit=500')) || [];
+  return { items, active: items.filter((p) => p.is_featured).length, limit: parseInt((await settings()).featured_pool_limit) || 0 };
 };
+A['featured.add'] = async (_a, { id, quota }) => {
+  const p = need((await sb(`providers?id=eq.${q(id)}&select=id,status,is_featured&limit=1`))?.[0], 'Provider not found.');
+  if (p.status !== 'approved') throw httpError(400, 'Only approved providers can be featured.');
+  if (p.is_featured) throw httpError(409, 'This provider is already featured.');
+  await startCycle(id, quota);
+};
+A['featured.rerun'] = async (_a, { id, quota }) => {
+  const p = need((await sb(`providers?id=eq.${q(id)}&select=id,status&limit=1`))?.[0], 'Provider not found.');
+  if (p.status !== 'approved') throw httpError(400, 'Only approved providers can be featured.');
+  await startCycle(id, quota);
+};
+A['featured.remove'] = async (_a, { id }) => patch(`providers?id=eq.${q(id)}`, { is_featured: false, featured_impressions: 0, featured_quota: 0, featured_status: null, featured_notice: null });
 
 /* ── settings ── */
-const KEYS = ['otp_enabled', 'otp_test_code', 'ad_actions_per_popup', 'ad_min_minutes', 'ad_skip_seconds', 'inline_ad_interval', 'suspension_days', 'featured_impression_quota', 'fraud_point_limit'];
+const KEYS = ['otp_enabled', 'otp_test_code', 'ad_actions_per_popup', 'ad_min_minutes', 'ad_skip_seconds', 'inline_ad_interval', 'suspension_days', 'featured_impression_quota', 'fraud_point_limit', 'featured_pool_limit', 'featured_renew_points'];
 A['settings.get'] = async () => { const s = await settings(); return Object.fromEntries(KEYS.map((k) => [k, s[k] ?? ''])); };
 A['settings.set'] = async (_a, { key, value }) => {
   if (!KEYS.includes(key)) throw httpError(400, 'Unknown setting.');

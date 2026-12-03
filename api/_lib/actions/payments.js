@@ -8,6 +8,7 @@ import { credit } from '../referral.js';
 import { mail } from '../mail.js';
 import { feeFor, calcFee, PM_TYPE } from '../fees.js';
 import * as reg from './registration.js';
+import { assertFeaturedOpen } from '../featured.js';
 
 const APP = () => process.env.APP_URL || 'https://gofixia.vercel.app';
 const PAYPAL = () => (process.env.PAYPAL_ENV === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com');
@@ -51,6 +52,7 @@ export async function checkout(user, { packageId, method }) {
   const cur = await getPackage(u.package_id);
   const finishing = user.role === 'provider' && u.payment_status === 'awaiting' && u.package_id === pkg.id;
   if (!finishing && pkg.price <= (cur?.price || 0)) throw httpError(400, 'Choose a plan higher than your current one.');
+  if (!finishing && pkg.is_featured) await assertFeaturedOpen();
 
   const { total } = calcFee(pkg.price, row);
   const back = `${APP()}/payment/return?method=${method}&pkg=${encodeURIComponent(pkg.id)}`;

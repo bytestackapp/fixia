@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Pencil, Trash2, Pause, Play, RotateCcw, Download } from 'lucide-react';
+import { Plus, Pencil, Trash2, Pause, Play, RotateCcw, Download, Ban } from 'lucide-react';
 import { useAdm, useDo, Load, Head, Table, IconBtn, Menu, Prompt } from './kit.jsx';
 import Dialog, { Confirm } from '../../components/ui/Dialog.jsx';
 import Field from '../../components/ui/Field.jsx';
@@ -21,17 +21,43 @@ function exportCsv(rows) {
   a.click(); URL.revokeObjectURL(a.href);
 }
 const Meter = ({ n, of }) => <div><span className="num small">{n || 0} / {of || 5000}</span><div className="meter"><i style={{ width: `${Math.min(100, ((n || 0) / (of || 5000)) * 100)}%` }} /></div></div>;
+const fstate = (p) => (p.is_elite ? ['ok', 'Elite'] : p.is_featured ? ['ok', 'Active'] : p.featured_quota > 0 && p.featured_impressions >= p.featured_quota ? ['neutral', 'Finished'] : ['warn', 'Not active']);
+
+/* Add a provider to the featured pool by hand. The list loads only while the pop-up is open. */
+function AddBody({ onClose }) {
+  const q = useAdm('providers.list', { status: 'approved' });
+  const add = useDo('featured.add', 'Provider added to featured');
+  const [text, setText] = useState(''), [pick, setPick] = useState(null), [quota, setQuota] = useState('');
+  const t = text.trim().toLowerCase();
+  const hits = (q.data?.items || []).filter((p) => !p.is_featured && !p.is_elite && t.length >= 2 && [p.biz_name, p.city_name, p.user?.first_name, p.user?.last_name].join(' ').toLowerCase().includes(t)).slice(0, 8);
+  return (
+    <div className="stack">
+      {pick ? (
+        <div className="info-box"><b>{pick.biz_name}</b><div className="small muted">{[pick.city_name, pick.province_name].filter(Boolean).join(', ')}</div><button type="button" className="btn btn--quiet btn--sm" style={{ padding: 0 }} onClick={() => setPick(null)}>Change provider</button></div>
+      ) : (
+        <>
+          <Field label="Search approved provider" placeholder="Business, name or city" value={text} onChange={(e) => setText(e.target.value)} hint={q.isLoading ? 'Loading providers…' : 'Type at least 2 letters, then tap a provider.'} />
+          {hits.map((p) => <button key={p.id} type="button" className="row" style={{ padding: 'var(--s3)' }} onClick={() => setPick(p)}><span><b>{p.biz_name}</b> <span className="muted small">{[p.city_name, p.province_name].filter(Boolean).join(', ')}</span></span></button>)}
+        </>
+      )}
+      <Field label="Number of appearances (empty = default from Settings)" type="number" min="1" value={quota} onChange={(e) => setQuota(e.target.value)} />
+      <div className="dlg__actions"><Button disabled={!pick} loading={add.isPending} onClick={() => add.mutate({ id: pick.id, quota: quota || undefined }, { onSuccess: onClose })}>Add to featured</Button><Button variant="quiet" onClick={onClose}>Cancel</Button></div>
+    </div>
+  );
+}
 
 export default function Ads() {
   const [tab, setTab] = useState('inline'); const q = useAdm('ads.list'), rot = useAdm('rotation.stats'), hist = useAdm('ad.batches');
   const [f, setF] = useState(null), [del, setDel] = useState(null), [rerun, setRerun] = useState(null), [crop, setCrop] = useState('');
-  const save = useDo('ad.save', 'Ad saved'), rm = useDo('ad.delete', 'Ad deleted'), tog = useDo('ad.toggle', 'Updated'), re = useDo('ad.rerun', 'New batch started'), react = useDo('rotation.reactivate', 'Provider reactivated');
+  const [addOpen, setAddOpen] = useState(false), [reF, setReF] = useState(null), [rmF, setRmF] = useState(null);
+  const save = useDo('ad.save', 'Ad saved'), rm = useDo('ad.delete', 'Ad deleted'), tog = useDo('ad.toggle', 'Updated'), re = useDo('ad.rerun', 'New batch started');
+  const fRe = useDo('featured.rerun', 'Featured placement restarted'), fRm = useDo('featured.remove', 'Removed from featured');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const open = (a) => setF(a ? { id: a.id, type: a.type, advertiser: a.advertiser, title: a.title, description: a.description || '', ctaLabel: a.cta_label || '', linkUrl: a.link_url || '', bgColor: a.bg_color || '#0F1A27', quota: a.impression_quota, notes: a.notes || '', image: a.image_url || '' } : { ...blank, type: tab });
   const state = (a) => (a.is_active ? ['ok', 'Running'] : a.impression_count >= a.impression_quota ? ['neutral', 'Completed'] : ['warn', 'Paused']);
   return (
     <>
-      <Head title="Ads & featured" sub="Ads show to customers on the free plan only.">{(tab === 'inline' || tab === 'popup') && <IconBtn icon={Plus} label="Add an ad" variant="primary" size="md" onClick={() => open()} />}</Head>
+      <Head title="Ads & featured" sub="Ads show to customers on the free plan only.">{(tab === 'inline' || tab === 'popup' || tab === 'featured') && <IconBtn icon={Plus} label={tab === 'featured' ? 'Add a provider' : 'Add an ad'} variant="primary" size="md" onClick={() => (tab === 'featured' ? setAddOpen(true) : open())} />}</Head>
       <Tabs items={[['inline', 'Inline ads'], ['popup', 'Pop-up ads'], ['featured', 'Featured providers'], ['history', 'History']]} value={tab} onChange={setTab} />
 
       {tab === 'history' ? (
@@ -60,11 +86,22 @@ export default function Ads() {
           );
         }}</Load>
       ) : tab === 'featured' ? (
-        <Load q={rot}>{(d) => <Table empty="No featured providers." rows={d.items} cols={[
-          ['Provider', (p) => <b>{p.biz_name}{p.is_elite && <span className="tag">Elite</span>}</b>], ['Plan', (p) => p.package_id], ['Rating', (p) => p.avg_rating || 0], ['Shown', (p) => <Meter n={p.featured_impressions} of={p.featured_quota} />],
-          ['State', (p) => <Status kind={p.is_featured ? 'ok' : 'neutral'}>{p.is_featured ? 'Active' : 'Finished'}</Status>],
-          ['', (p) => !p.is_featured && <IconBtn icon={RotateCcw} label="Reactivate" variant="primary" loading={react.isPending && react.variables?.id === p.id} onClick={() => react.mutate({ id: p.id })} />],
-        ]} />}</Load>
+        <Load q={rot}>{(d) => (
+          <>
+            <p className="muted small" style={{ marginBottom: 'var(--s3)', maxWidth: 'none' }}>{d.active} provider{d.active === 1 ? '' : 's'} featured{d.limit ? ` (limit ${d.limit})` : ' (no limit set)'}. The Home screen shows 8 random providers from this pool at a time.</p>
+            <Table empty="No featured providers." rows={d.items} cols={[
+              ['Provider', (p) => <b>{p.biz_name}{p.is_elite && <span className="tag">Elite</span>}</b>],
+              ['Plan', (p) => p.package_id],
+              ['Rating', (p) => p.avg_rating || 0],
+              ['Shown', (p) => (p.is_elite ? 'Unlimited' : <Meter n={p.featured_impressions} of={p.featured_quota} />)],
+              ['State', (p) => { const [k, t] = fstate(p); return <Status kind={k}>{t}</Status>; }],
+              ['', (p) => !p.is_elite && <Menu items={[
+                { icon: RotateCcw, label: 'Re-run', onClick: () => setReF(p) },
+                p.is_featured && { icon: Ban, label: 'Remove', danger: true, onClick: () => setRmF(p) },
+              ]} />],
+            ]} />
+          </>
+        )}</Load>
       ) : (
         <Load q={q}>{(d) => <Table empty="No ads of this type yet." rows={d.items.filter((a) => a.type === tab)} cols={[
           ['Ad', (a) => <><b>{a.title}</b><br /><span className="muted">{a.advertiser}</span></>], ['Impressions', (a) => <Meter n={a.impression_count} of={a.impression_quota} />], ['Clicks', (a) => a.click_count || 0],
@@ -97,6 +134,10 @@ export default function Ads() {
       <Cropper open={!!crop} src={crop} aspect={f?.type === 'inline' ? 1 : 19 / 11} onClose={() => setCrop('')} onDone={(img) => { setF((x) => ({ ...x, image: img })); setCrop(''); }} />
       <Prompt open={!!rerun} title={`Re-run ${rerun?.advertiser || rerun?.title}`} label="New impression quota" type="number" min="1" placeholder={String(rerun?.impression_quota || 5000)} confirmLabel="Start new batch" busy={re.isPending} onClose={() => setRerun(null)} onSubmit={(v) => re.mutate({ id: rerun.id, quota: v || rerun.impression_quota }, { onSuccess: () => setRerun(null) })}><p className="muted small">Counts reset to zero. The finished batch is kept in history.</p></Prompt>
       <Confirm open={!!del} title={`Delete “${del?.title}”?`} confirmLabel="Delete" danger busy={rm.isPending} onClose={() => setDel(null)} onConfirm={() => rm.mutate({ id: del.id }, { onSuccess: () => setDel(null) })} />
+
+      <Dialog open={addOpen} onClose={() => setAddOpen(false)} title="Add featured provider" wide>{addOpen && <AddBody onClose={() => setAddOpen(false)} />}</Dialog>
+      <Prompt open={!!reF} title={`Re-run ${reF?.biz_name || ''}`} label="Number of appearances (empty = default from Settings)" type="number" min="1" confirmLabel="Start again" busy={fRe.isPending} onClose={() => setReF(null)} onSubmit={(v) => fRe.mutate({ id: reF.id, quota: v || undefined }, { onSuccess: () => setReF(null) })}><p className="muted small">The appearance count restarts from zero.</p></Prompt>
+      <Confirm open={!!rmF} title={`Remove ${rmF?.biz_name || ''} from featured?`} confirmLabel="Remove" danger busy={fRm.isPending} onClose={() => setRmF(null)} onConfirm={() => fRm.mutate({ id: rmF.id }, { onSuccess: () => setRmF(null) })}>They leave the featured pool right away. Their plan is not changed.</Confirm>
     </>
   );
 }

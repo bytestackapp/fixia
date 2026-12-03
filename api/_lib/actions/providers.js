@@ -1,8 +1,11 @@
 import { sb, q } from '../db.js';
 import { httpError } from '../auth.js';
+import { notify } from '../packages.js';
+import { pushTo } from '../push.js';
 
 const FIELDS = 'id,user_id,biz_name,biz_desc,avatar_url,is_elite,is_featured,avg_rating,total_ratings,city_name,province_name,barangay_name,street_addr,created_at,package_id';
 const clean = (s) => String(s || '').replace(/[,()*%\\]/g, ' ').trim().slice(0, 60);
+const FEATURED_SHOWN = 8;   // cards shown on the Home strip
 
 /* ── booking capacity: providers at their active-booking limit are hidden from lists ── */
 let pkgCache = { t: 0, v: {} };
@@ -63,17 +66,32 @@ export async function withServices(rows) {
   return rows.map((r) => shape(r, ls.filter((l) => l.provider_id === r.id)));
 }
 
-/* ── featured strip: elite first, then least-shown; stops when a provider reaches its quota ── */
-async function featured() {
-  const all = (await sb(`providers?status=eq.approved&is_featured=eq.true&select=${FIELDS},featured_impressions,featured_quota&order=is_elite.desc,featured_impressions.asc&limit=30`)) || [];
-  const eligible = all.filter((p) => p.is_elite || (p.featured_quota > 0 && (p.featured_impressions || 0) < p.featured_quota));
-  const chosen = eligible.slice(0, 3);
-  chosen.forEach((p) => {
-    sb('rpc/increment_featured_impression', { method: 'POST', prefer: 'return=minimal', body: { provider_id: p.id } }).catch(() => {});
-    if (!p.is_elite && p.featured_quota > 0 && (p.featured_impressions || 0) + 1 >= p.featured_quota) {
-      sb(`providers?id=eq.${q(p.id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { featured_status: 'completed', is_featured: false } }).catch(() => {});
+/* ── featured strip: random pick from the pool (featured providers with appearances left + Elite) ── */
+const shuffle = (a) => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
+
+// Counts one appearance. Sends a notice at 90% and when the appearances are used up.
+async function countAppearance(p) {
+  const quota = p.featured_quota || 0, used = (p.featured_impressions || 0) + 1;
+  sb('rpc/increment_featured_impression', { method: 'POST', prefer: 'return=minimal', body: { provider_id: p.id } }).catch(() => {});
+  try {
+    if (used >= quota) {
+      if (p.featured_notice === 'finished') return;
+      await sb(`providers?id=eq.${q(p.id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { featured_status: 'completed', is_featured: false, featured_notice: 'finished' } });
+      await notify(p.user_id, 'Featured placement finished', `Your shop has used all ${quota} featured appearances. Open Profile > Plan to feature your shop again.`, 'warning');
+      pushTo(p.user_id, { title: 'Featured placement finished', body: 'Open Profile > Plan to feature your shop again.', url: '/profile?tab=plan' });
+    } else if (used >= Math.ceil(quota * 0.9) && !p.featured_notice) {
+      await sb(`providers?id=eq.${q(p.id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { featured_notice: 'warned' } });
+      await notify(p.user_id, 'Featured placement almost used up', `Your shop has used about 90% of its featured appearances (${used} of ${quota}). You can feature it again once they run out.`, 'announcement');
+      pushTo(p.user_id, { title: 'Featured placement almost used up', body: 'You can feature your shop again once it finishes.', url: '/profile?tab=plan' });
     }
-  });
+  } catch (e) { console.warn('[featured]', e.message); }
+}
+
+async function featured() {
+  const all = (await sb(`providers?status=eq.approved&or=(is_featured.eq.true,is_elite.eq.true)&select=${FIELDS},featured_impressions,featured_quota,featured_notice&limit=500`)) || [];
+  const pool = all.filter((p) => p.is_elite || (p.featured_quota > 0 && (p.featured_impressions || 0) < p.featured_quota));
+  const chosen = shuffle(pool).slice(0, FEATURED_SHOWN);
+  chosen.filter((p) => !p.is_elite).forEach((p) => { countAppearance(p); });
   return withServices(chosen);
 }
 

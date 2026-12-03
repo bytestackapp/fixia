@@ -35,7 +35,9 @@ export default function Settings() {
           <section className="stack"><div className="section-head"><h2>Providers</h2></div>
             <Setting k="suspension_days" label="Suspension length (days)" v={s.suspension_days} min="1" max="365" />
             <Setting k="fraud_point_limit" label="Fraud warnings before suspension" hint="Each removed fraudulent rating gives the guilty account 1 point. At this number the Suspend button activates. Leave empty for 3." v={s.fraud_point_limit} min="1" max="20" />
-            <Setting k="featured_impression_quota" label="Featured appearances per cycle" hint="Applies to every featured provider immediately. Elite providers are not limited." v={s.featured_impression_quota} min="100" /></section>
+            <Setting k="featured_impression_quota" label="Featured appearances per cycle" hint="Applies to every featured provider immediately. Elite providers are not limited." v={s.featured_impression_quota} min="100" />
+            <Setting k="featured_pool_limit" label="Maximum featured providers" hint="When this many providers are featured, plans with featured placement are hidden until some finish. Leave empty for no limit." v={s.featured_pool_limit} min="1" />
+            <Setting k="featured_renew_points" label="Points to feature again" hint="Points a provider spends to feature their shop again after the appearances are used up. Empty or 0 turns this off." v={s.featured_renew_points} min="0" /></section>
         </div>
       )}</Load>
     </>

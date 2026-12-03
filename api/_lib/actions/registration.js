@@ -9,6 +9,7 @@ import { upload } from '../storage.js';
 import { genCode, credit } from '../referral.js';
 import { getPackage, applyPackage, FREE, PERIOD_DAYS } from '../packages.js';
 import { upgradeManual } from './account.js';
+import { assertFeaturedOpen, hideFeatured } from '../featured.js';
 
 const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
 const EMAIL = /^\S+@\S+\.\S+$/, PHONE = /^(09\d{9}|\+639\d{9})$/, USER = /^[a-z0-9._]{3,30}$/;
@@ -58,6 +59,7 @@ const session = async (user) => {
 async function planFor(d, type) {
   const pkg = await getPackage(d.packageId);
   if (!pkg || pkg.type !== type || !pkg.is_active) throw httpError(400, 'Please choose a plan.');
+  if (pkg.is_featured) await assertFeaturedOpen();
   return pkg;
 }
 async function checkProvider(d) {
@@ -192,5 +194,6 @@ export async function resetConfirm(_u, { token, password }) {
 
 export async function publicPackages(_u, { type }) {
   const t = type === 'provider' ? 'provider' : 'regular';
-  return { items: (await sb(`packages?type=eq.${t}&is_active=eq.true&order=sort_order.asc&select=id,name,price,period,icon,popular,badge_label,features,listing_limit,booking_limit,ads_free`)) || [] };
+  const rows = (await sb(`packages?type=eq.${t}&is_active=eq.true&order=sort_order.asc&select=id,name,price,period,icon,popular,badge_label,features,listing_limit,booking_limit,ads_free,is_featured`)) || [];
+  return { items: await hideFeatured(rows) };
 }
