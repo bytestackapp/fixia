@@ -382,3 +382,37 @@ img, svg, video, canvas { max-width: 100%; }
 @media (min-width: 900px) {
   .nav { right: auto; top: 0; }
 }
+
+/* ═══ Top bar: always fits the phone screen ═══ */
+.topbar { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; gap: 8px; padding-left: var(--s3); padding-right: var(--s3); overflow: hidden; }
+.topbar__logo { flex: none; margin-right: 0; }
+.topbar__search { flex: 1 1 0; min-width: 0; max-width: none; }
+.topbar__search input { width: 100%; min-width: 0; }
+.topbar__spacer { flex: 1 1 0; min-width: 0; }
+.topbar__btn { flex: none; }
+@media (max-width: 520px) {
+  .topbar__logo { font-size: 1.25rem; }
+  .topbar__btn { width: 36px; height: 36px; }
+}
+@media (min-width: 900px) {
+  .topbar { width: auto; padding-left: max(var(--s7), calc((100vw - var(--rail) - var(--content)) / 2)); padding-right: max(var(--s7), calc((100vw - var(--rail) - var(--content)) / 2)); }
+}
+
+/* Admin brand: same text logo as the app top bar (fix + orange ia) */
+.anav__brand { font-size: 1.3rem; font-weight: 800; letter-spacing: -.04em; color: var(--navy); }
+.anav__brand span { color: var(--brand); }
+
+/* Provider page: one actions menu */
+.hero { overflow: visible; }
+.hero__actions { z-index: 30; }
+.hero__scrim { position: fixed; inset: 0; z-index: 29; }
+.hero__menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 31; min-width: 200px; list-style: none; margin: 0; padding: 6px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-lg); }
+.hero__menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; background: none; border: 0; border-radius: 8px; font-size: .85rem; font-weight: 600; color: var(--text); text-align: left; cursor: pointer; }
+.hero__menu button:hover:not(:disabled) { background: var(--bg); }
+.hero__menu button svg { color: var(--text-3); flex: none; }
+.hero__menu button:disabled { opacity: .5; cursor: not-allowed; }
+.hero__menu button.is-danger, .hero__menu button.is-danger svg { color: var(--red); }
+
+/* Provider page: name uses the space freed by the single menu button */
+.hero__inner { padding-right: 44px; }
+.hero__name { overflow-wrap: anywhere; }

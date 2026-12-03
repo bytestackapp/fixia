@@ -17,7 +17,7 @@ export default function AdminShell() {
     <div className="shell admin">
       <a className="skip-link" href="#main">Skip to content</a>
       <nav className="anav" aria-label="Admin">
-        <div className="anav__brand">fixia <small>admin</small></div>
+        <div className="anav__brand">fix<span>ia</span> <small>admin</small></div>
         <div className="anav__tools">
           <button type="button" className="anav__iconout" onClick={viewApp} aria-label="View the app" title="View the app"><Smartphone size={18} aria-hidden="true" /></button>
           <button type="button" className="anav__iconout anav__iconout--danger" onClick={() => setOut(true)} aria-label="Sign out" title="Sign out"><LogOut size={18} aria-hidden="true" /></button>

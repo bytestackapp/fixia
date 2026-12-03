@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Bookmark, Share2, Star, Flag, Phone, MessageSquare, MapPin, CalendarDays, Info, Wrench, BadgeCheck, Crown } from 'lucide-react';
+import { Bookmark, Share2, Star, Flag, Phone, MessageSquare, MapPin, CalendarDays, Info, Wrench, BadgeCheck, Crown, MoreVertical } from 'lucide-react';
 import { useProvider, useToggleSave, useAct } from '../lib/queries.js';
 import { call } from '../lib/api.js';
 import { toast } from '../lib/toast.jsx';
@@ -23,6 +23,7 @@ export default function Provider() {
   const save = useToggleSave(id);
   const [phone, setPhone] = useState(''), [busy, setBusy] = useState(false);
   const [dlg, setDlg] = useState(null), [form, setForm] = useState({ listing: '', text: '', reason: '', details: '' });
+  const [menu, setMenu] = useState(false);
   useEffect(() => { if (data) bumpAd(); }, [data?.provider.id]);   // eslint-disable-line
   const refetchAll = { invalidate: ['bookings', 'counts', 'provider'] };
   const book = useAct('bookings.create', { ...refetchAll, ok: 'Booking sent. The provider has been notified. Track it under Bookings.', onSuccess: () => { setDlg(null); bumpAd(); } });
@@ -54,16 +55,23 @@ export default function Provider() {
       <header className="hero">
         {!isOwn && (
           <div className="hero__actions">
-            <button type="button" className="herobtn" aria-pressed={saved} aria-label={saved ? 'Remove from saved' : 'Save provider'} title={saved ? 'Saved' : 'Save'} onClick={() => save.mutate(!saved)}><Bookmark size={16} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" /></button>
-            <button type="button" className="herobtn" aria-label="Share" title="Share" onClick={share}><Share2 size={16} aria-hidden="true" /></button>
-            {user.role !== 'provider' && <button type="button" className="herobtn" aria-label={data.reported ? 'Already reported' : 'Report this provider'} title={data.reported ? 'Reported' : 'Report'} disabled={data.reported} onClick={() => setDlg('report')}><Flag size={16} aria-hidden="true" /></button>}
+            <button type="button" className="herobtn" aria-label="Actions" aria-expanded={menu} title="Actions" onClick={() => setMenu(!menu)}><MoreVertical size={18} aria-hidden="true" /></button>
+            {menu && (
+              <>
+                <div className="hero__scrim" onClick={() => setMenu(false)} />
+                <ul className="hero__menu" role="menu">
+                  <li><button type="button" role="menuitem" onClick={() => { setMenu(false); save.mutate(!saved); }}><Bookmark size={16} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />{saved ? 'Remove from saved' : 'Save provider'}</button></li>
+                  <li><button type="button" role="menuitem" onClick={() => { setMenu(false); share(); }}><Share2 size={16} aria-hidden="true" />Share</button></li>
+                  {user.role !== 'provider' && <li><button type="button" role="menuitem" className="is-danger" disabled={data.reported} onClick={() => { setMenu(false); setDlg('report'); }}><Flag size={16} aria-hidden="true" />{data.reported ? 'Already reported' : 'Report provider'}</button></li>}
+                </ul>
+              </>
+            )}
           </div>
         )}
         <div className="hero__inner">
           <div className="hero__avatar">{p.avatarUrl ? <img src={p.avatarUrl} alt="" /> : <span aria-hidden="true">{p.name.trim().charAt(0).toUpperCase() || '?'}</span>}</div>
           <div className="hero__info">
             <h1 className="hero__name">{p.name}</h1>
-            {p.services.length > 0 && <p className="hero__service">{p.services.slice(0, 3).join(' · ')}</p>}
             <div className="hero__badges">
               <span className="hbadge hbadge--green"><BadgeCheck size={10} aria-hidden="true" /> Verified</span>
               {p.isElite && <span className="hbadge hbadge--gold"><Crown size={10} aria-hidden="true" /> Elite</span>}
