@@ -87,8 +87,12 @@ async function countAppearance(p) {
   } catch (e) { console.warn('[featured]', e.message); }
 }
 
-async function featured() {
-  const all = (await sb(`providers?status=eq.approved&or=(is_featured.eq.true,is_elite.eq.true)&select=${FIELDS},featured_impressions,featured_quota,featured_notice&limit=500`)) || [];
+async function featured(loc = {}) {
+  let where = '';
+  if (loc.barangay) where = `&barangay_name=eq.${q(clean(loc.barangay))}`;
+  else if (loc.city) where = `&city_name=eq.${q(clean(loc.city))}`;
+  else if (loc.province) where = `&province_name=eq.${q(clean(loc.province))}`;
+  const all = (await sb(`providers?status=eq.approved&or=(is_featured.eq.true,is_elite.eq.true)${where}&select=${FIELDS},featured_impressions,featured_quota,featured_notice&limit=500`)) || [];
   const pool = all.filter((p) => p.is_elite || (p.featured_quota > 0 && (p.featured_impressions || 0) < p.featured_quota));
   const chosen = shuffle(pool).slice(0, FEATURED_SHOWN);
   chosen.filter((p) => !p.is_elite).forEach((p) => { countAppearance(p); });
@@ -96,7 +100,7 @@ async function featured() {
 }
 
 export async function home(_user, loc = {}) {
-  const [feat, near] = await Promise.all([featured(), find(loc)]);
+  const [feat, near] = await Promise.all([featured(loc), find(loc)]);
   return { featured: feat, nearby: near.slice(0, 8).map((x) => shape(x)) };
 }
 
