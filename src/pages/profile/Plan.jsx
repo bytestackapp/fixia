@@ -10,6 +10,7 @@ import { Status } from '../../components/ui/Kit.jsx';
 import { Confirm } from '../../components/ui/Dialog.jsx';
 
 function FeaturedCard({ f, points }) {
+  const nav = useNavigate();
   const renew = useAct('featured.renew', { invalidate: ['profile'], ok: (d) => `Your shop is featured again. ${d.points} points left.` });
   const finished = !f.active && !f.elite && f.quota > 0 && f.used >= f.quota;
   const pct = f.quota ? Math.min(100, (f.used / f.quota) * 100) : 0;
@@ -29,14 +30,16 @@ function FeaturedCard({ f, points }) {
           </div>
         )}
         <p className="small muted">{text}</p>
-        {f.canRenew && (
-          f.renewPoints > 0 ? (
-            <div className="stack">
-              <div><Button loading={renew.isPending} disabled={points < f.renewPoints} onClick={() => renew.mutate({})}>Feature my shop again ({f.renewPoints} points)</Button></div>
-              <p className="small muted">You have {points} point{points === 1 ? '' : 's'}. {points < f.renewPoints && <>Earn more in the <Link to="/profile?tab=referral">Referrals</Link> tab.</>}</p>
+        {f.canRenew && (f.renewPoints > 0 || f.boostPrice > 0 ? (
+          <div className="stack">
+            <b className="small">Feature your shop again</b>
+            <div className="cluster">
+              {f.renewPoints > 0 && <Button loading={renew.isPending} disabled={points < f.renewPoints} onClick={() => renew.mutate({})}>Use {f.renewPoints} points</Button>}
+              {f.boostPrice > 0 && <Button variant="secondary" onClick={() => nav('/boost')}>Pay {peso(f.boostPrice)}</Button>}
             </div>
-          ) : <p className="small muted">Featuring again is not available right now.</p>
-        )}
+            {f.renewPoints > 0 && <p className="small muted">You have {points} point{points === 1 ? '' : 's'}. {points < f.renewPoints && <>Earn more in the <Link to="/profile?tab=referral">Referrals</Link> tab.</>}</p>}
+          </div>
+        ) : <p className="small muted">Featuring again is not available right now.</p>)}
       </div>
     </section>
   );

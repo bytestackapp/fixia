@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { CircleCheck, CircleAlert } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { call } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { toast } from '../lib/toast.jsx';
 import { peso } from '../lib/format.js';
 
 export default function PaymentReturn() {
-  const [sp] = useSearchParams(); const { refresh } = useAuth();
+  const [sp] = useSearchParams(); const { refresh } = useAuth(); const qc = useQueryClient();
   const [state, setState] = useState({ s: 'wait' }); const once = useRef(false);
   useEffect(() => {
     if (once.current) return; once.current = true;
@@ -17,7 +18,7 @@ export default function PaymentReturn() {
     const fail = (m) => { toast(m, 'error'); setState({ s: 'err' }); };
     if (!ref) return fail('We could not find this payment. If you were charged, contact support with your receipt.');
     call('pay.verify', { method, ref, packageId: pkg })
-      .then(async (r) => { localStorage.removeItem('fixia.pay'); await refresh(); toast('Payment received. Your plan is active.'); setState({ s: 'ok', r }); })
+      .then(async (r) => { localStorage.removeItem('fixia.pay'); await refresh(); qc.invalidateQueries({ queryKey: ['profile'] }); toast('Payment received. Your plan is active.'); setState({ s: 'ok', r }); })
       .catch((e) => fail(e.message));
   }, []);   // eslint-disable-line
   return (

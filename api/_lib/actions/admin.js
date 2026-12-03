@@ -205,7 +205,7 @@ A['featured.rerun'] = async (_a, { id, quota }) => {
 A['featured.remove'] = async (_a, { id }) => patch(`providers?id=eq.${q(id)}`, { is_featured: false, featured_impressions: 0, featured_quota: 0, featured_status: null, featured_notice: null });
 
 /* ── settings ── */
-const KEYS = ['otp_enabled', 'otp_test_code', 'ad_actions_per_popup', 'ad_min_minutes', 'ad_skip_seconds', 'inline_ad_interval', 'suspension_days', 'featured_impression_quota', 'fraud_point_limit', 'featured_pool_limit', 'featured_renew_points'];
+const KEYS = ['otp_enabled', 'otp_test_code', 'ad_actions_per_popup', 'ad_min_minutes', 'ad_skip_seconds', 'inline_ad_interval', 'suspension_days', 'featured_impression_quota', 'fraud_point_limit', 'featured_pool_limit', 'featured_renew_points', 'featured_boost_price'];
 A['settings.get'] = async () => { const s = await settings(); return Object.fromEntries(KEYS.map((k) => [k, s[k] ?? ''])); };
 A['settings.set'] = async (_a, { key, value }) => {
   if (!KEYS.includes(key)) throw httpError(400, 'Unknown setting.');

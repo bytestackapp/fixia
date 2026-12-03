@@ -15,17 +15,19 @@ function Opt({ id, logo, name, on, onPick }) {
   );
 }
 
-export default function PayPicker({ fees, method, onPick }) {
+export default function PayPicker({ fees, method, onPick, manual = true }) {
   return (
     <>
       <fieldset className="plans plans--methods">
-        <legend className="plans__legend">Pay online <span className="muted small" style={{ fontWeight: 400 }}>— with processing fee, instant account activation</span></legend>
+        <legend className="plans__legend">Pay online <span className="muted small" style={{ fontWeight: 400 }}>— with processing fee, instant activation</span></legend>
         {fees.map((f) => <Opt key={f.key} id={f.key} logo={f.provider} name={PROVIDERS[f.provider]} on={method === f.key} onPick={onPick} />)}
       </fieldset>
-      <fieldset className="plans plans--methods">
-        <legend className="plans__legend">Pay manually <span className="muted small" style={{ fontWeight: 400 }}>— without processing fee, requires admin review</span></legend>
-        {MANUAL.map(([k, n]) => <Opt key={k} id={k} logo={k} name={n} on={method === k} onPick={onPick} />)}
-      </fieldset>
+      {manual && (
+        <fieldset className="plans plans--methods">
+          <legend className="plans__legend">Pay manually <span className="muted small" style={{ fontWeight: 400 }}>— without processing fee, requires admin review</span></legend>
+          {MANUAL.map(([k, n]) => <Opt key={k} id={k} logo={k} name={n} on={method === k} onPick={onPick} />)}
+        </fieldset>
+      )}
     </>
   );
 }

@@ -3,12 +3,13 @@
 import bcrypt from 'bcryptjs';
 import { sb, q } from '../db.js';
 import { httpError } from '../auth.js';
-import { getPackage, calcUpgrade, applyPackage, PERIOD_DAYS } from '../packages.js';
+import { getPackage, calcUpgrade, applyPackage, notify, PERIOD_DAYS } from '../packages.js';
+import { settings } from '../settings.js';
 import { credit } from '../referral.js';
 import { mail } from '../mail.js';
 import { feeFor, calcFee, PM_TYPE } from '../fees.js';
 import * as reg from './registration.js';
-import { assertFeaturedOpen } from '../featured.js';
+import { assertFeaturedOpen, poolFull, startCycle } from '../featured.js';
 
 const APP = () => process.env.APP_URL || 'https://gofixia.vercel.app';
 const PAYPAL = () => (process.env.PAYPAL_ENV === 'live' ? 'https://api-m.paypal.com' : 'https://api-m.sandbox.paypal.com');
@@ -42,6 +43,46 @@ async function startOnline(method, owner, pkg, total, back, cancel) {
   const url = s.data?.attributes?.checkout_url;
   if (!url) { console.error('[paymongo]', JSON.stringify(s.errors || s)); throw httpError(502, 'Could not start PayMongo checkout. Make sure this payment method is activated in your PayMongo account.'); }
   return { url, ref: s.data.id };
+}
+
+/* ── paid featured boost ── */
+const BOOST = 'featured-boost';
+async function boostContext(user) {
+  if (user.role !== 'provider') throw httpError(403, 'Only providers can feature a shop.');
+  const prov = (await sb(`providers?user_id=eq.${q(user.id)}&limit=1`))?.[0];
+  if (!prov || prov.status !== 'approved') throw httpError(403, 'Your account must be approved first.');
+  const [pkg, u, s] = await Promise.all([getPackage(prov.package_id), sb(`users?id=eq.${q(user.id)}&select=subscription_end&limit=1`).then((r) => r?.[0]), settings()]);
+  const price = Number(s.featured_boost_price) || 0;
+  if (price <= 0) throw httpError(400, 'Paid boost is not available right now.');
+  return { prov, pkg, u, price };
+}
+
+export async function boostCheckout(user, { method }) {
+  const row = await feeFor(method);
+  const { prov, pkg, u, price } = await boostContext(user);
+  if (!pkg?.is_featured) throw httpError(400, 'Your plan does not include featured placement.');
+  if (u.subscription_end && new Date(u.subscription_end) < new Date()) throw httpError(400, 'Your plan has ended. Renew your plan first.');
+  const finished = !prov.is_featured && (prov.featured_quota || 0) > 0 && (prov.featured_impressions || 0) >= prov.featured_quota;
+  if (!finished) throw httpError(409, 'You can feature your shop again only after your appearances are used up.');
+  if (await poolFull()) throw httpError(409, 'Featured spots are full right now. Please try again later.');
+  const { total } = calcFee(price, row);
+  const back = `${APP()}/payment/return?method=${method}&pkg=${BOOST}`;
+  const cancel = `${APP()}/boost?cancelled=1`;
+  return startOnline(method, user.id, { id: BOOST, name: 'Featured boost' }, total, back, cancel);
+}
+
+async function boostVerify(user, { method, ref }) {
+  const { prov, price } = await boostContext(user);
+  const { txn, amount } = await confirmed(method, ref, user, { id: BOOST, name: 'Featured boost', price });
+  if (amount < price) throw httpError(400, 'The amount paid does not cover this boost.');
+  const used = await sb(`featured_boosts?txn=eq.${q(txn)}&select=id,user_id&limit=1`);
+  if (used?.length) { if (used[0].user_id === user.id) return { plan: 'Featured boost', already: true }; throw httpError(409, 'This payment was already used.'); }
+  await sb('featured_boosts', { method: 'POST', prefer: 'return=minimal', body: { provider_id: prov.id, user_id: user.id, method, txn, amount } });
+  await startCycle(prov.id);
+  await notify(user.id, 'Featured boost active', 'Your payment was received. Your shop is featured again.', 'success');
+  const u = (await sb(`users?id=eq.${q(user.id)}&select=first_name,last_name,email&limit=1`))?.[0];
+  if (u) mail('payment_notify', { fullName: `${u.first_name} ${u.last_name}`, email: u.email, package: 'Featured boost', method, reference: txn, amount: `₱${amount}`, verified: true });
+  return { plan: 'Featured boost', txn, amount };
 }
 
 export async function checkout(user, { packageId, method }) {
@@ -82,6 +123,7 @@ async function confirmed(method, ref, user, pkg) {
 
 export async function verify(user, { method, ref, packageId }) {
   if (!method || !ref) throw httpError(400, 'Missing payment details.');
+  if (packageId === BOOST) return boostVerify(user, { method, ref });
   const pkg = await getPackage(packageId);
   if (!pkg || pkg.type !== typeOf(user)) throw httpError(400, 'Plan not found.');
   const { txn, amount } = await confirmed(method, ref, user, pkg);

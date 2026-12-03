@@ -15,6 +15,7 @@ import Notifications from './pages/Notifications.jsx';
 import Profile from './pages/Profile.jsx';
 import Checkout from './pages/Checkout.jsx';
 import PaymentReturn from './pages/PaymentReturn.jsx';
+import BoostCheckout from './pages/BoostCheckout.jsx';
 import SignupReturn from './pages/SignupReturn.jsx';
 import AdminShell from './pages/admin/AdminShell.jsx';
 import Overview from './pages/admin/Overview.jsx';
@@ -65,6 +66,7 @@ export default function App() {
         <Route path="profile" element={<Profile />} />
         <Route path="checkout/:id" element={<Checkout />} />
         <Route path="payment/return" element={<PaymentReturn />} />
+        <Route path="boost" element={<BoostCheckout />} />
       </Route>
 
       <Route path="admin" element={<Gate role="admin"><AdminShell /></Gate>}>

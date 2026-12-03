@@ -29,6 +29,7 @@ export async function profile(user) {
   const featured = prov && {
     eligible: !!pkg?.is_featured, active: !!prov.is_featured, elite: !!prov.is_elite, used, quota,
     renewPoints: parseInt(s.featured_renew_points) || 0,
+    boostPrice: Number(s.featured_boost_price) || 0,
     canRenew: !!pkg?.is_featured && planLive && !prov.is_featured && quota > 0 && used >= quota,
   };
   return {
