@@ -31,7 +31,7 @@ export default function Bookings() {
       <header className="page-head"><h1>{isPro ? 'Jobs' : 'Bookings'}</h1>
         <p>{isPro ? 'Requests from customers and work in progress.' : 'Track your service requests.'} <Link to="/notifications">Updates{counts ? ` (${counts} new)` : ''}</Link></p></header>
       <Tabs items={TABS} value={tab} onChange={setTab} label="Filter by status" />
-      {isLoading ? <RowsSkeleton rows={3} /> : error ? <ErrorState error={error} retry={refetch} /> : !list.length ? (
+      {isLoading ? <RowsSkeleton rows={3} variant="booking" /> : error ? <ErrorState error={error} retry={refetch} /> : !list.length ? (
         <Empty title={tab === 'all' ? 'No bookings yet' : 'Nothing here'} action={!isPro && tab === 'all' && <Link className="btn btn--secondary btn--sm" to="/browse">Find a provider</Link>}>
           {isPro ? 'New requests from customers appear here.' : 'Open a provider and tap Book to start.'}
         </Empty>

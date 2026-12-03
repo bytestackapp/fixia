@@ -38,3 +38,22 @@ html.splash-lock, html.splash-lock body { overflow: hidden; height: 100%; oversc
   .splash { overflow: visible; clip-path: inset(0 0 -400px 0); }
   .splash__wave::after { content: ''; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 400px; background: linear-gradient(90deg, #F2622B, #D94F1C); }
 }
+
+/* Splash: row of tool icons that enlarge one at a time */
+.splash__finder { position: relative; z-index: 1; display: flex; gap: 16px; margin-top: var(--s5); }
+.splash__ico {
+  display: grid; place-items: center; width: 44px; height: 44px; color: var(--brand);
+  animation: splashIco 3s ease-in-out infinite;
+}
+@keyframes splashIco {
+  0%, 30%, 100% { transform: scale(1); }
+  15% { transform: scale(1.6); }
+}
+.splash__finding {
+  position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; margin-top: calc(var(--s2) * -1);
+  font-size: .85rem; font-weight: 600; color: var(--text-3); text-align: center;
+}
+.splash__finding svg { color: var(--brand); flex: none; }
+@media (prefers-reduced-motion: reduce) {
+  .splash__ico { animation: none !important; }
+}

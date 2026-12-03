@@ -425,3 +425,7 @@ img, svg, video, canvas { max-width: 100%; }
   .featured { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
   .featured > li { flex: none; min-width: 0; max-width: none; }
 }
+
+/* Featured skeleton avatar: same size as the real card avatar */
+.fcard__skel { width: 64px; height: 64px; border-radius: 16px; }
+@media (min-width: 900px) { .fcard__skel { width: 96px; height: 96px; border-radius: 22px; } }

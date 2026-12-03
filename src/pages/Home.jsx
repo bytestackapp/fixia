@@ -7,7 +7,7 @@ import ProviderList from '../components/ProviderList.jsx';
 import { useAuth } from '../lib/auth.jsx';
 import { daysLeft } from '../lib/format.js';
 import LocationSheet from '../components/LocationSheet.jsx';
-import { RowsSkeleton, ErrorState, Empty } from '../components/States.jsx';
+import { RowsSkeleton, FeaturedSkeleton, ErrorState, Empty } from '../components/States.jsx';
 import Button from '../components/ui/Button.jsx';
 
 function FeaturedCard({ p }) {
@@ -48,7 +48,7 @@ export default function Home() {
 
       <section className="section" aria-labelledby="h-feat" style={{ marginTop: 'var(--s5)' }}>
         <div className="section-head"><h2 id="h-feat">Featured Providers</h2></div>
-        {isLoading ? <RowsSkeleton rows={3} /> : error ? <ErrorState error={error} retry={refetch} /> :
+        {isLoading ? <FeaturedSkeleton /> : error ? <ErrorState error={error} retry={refetch} /> :
           data.featured.length ? <ul className="featured">{data.featured.map((p) => <FeaturedCard key={p.id} p={p} />)}</ul> :
           <Empty title={label ? 'No featured providers in your selected area' : 'No featured providers yet'} />}
       </section>

@@ -21,7 +21,7 @@ function FeaturedCard({ f, points }) {
   return (
     <section className="stack">
       <h2>Featured placement</h2>
-      <div className="info-box stack">
+      <div className="sec stack" style={{ marginBottom: 0 }}>
         <div className="cluster" style={{ justifyContent: 'space-between' }}><b>Status</b><Status kind={state[0]}>{state[1]}</Status></div>
         {!f.elite && (f.active || finished) && (
           <div>

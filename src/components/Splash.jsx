@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../lib/auth.jsx';
+import { Wrench, Hammer, Gavel, Drill, Paintbrush, Search } from 'lucide-react';
 import Logo from './Logo.jsx';
 import pkg from '../../package.json';
 import './Splash.css';
@@ -42,7 +43,12 @@ export default function Splash() {
 
       <div className="splash__logo"><Logo width={190} /></div>
       <p className="splash__tag">Find any service near you</p>
-      <div className="splash__dots" aria-hidden="true"><span /><span /><span /></div>
+      <div className="splash__finder" aria-hidden="true">
+        {[Wrench, Hammer, Gavel, Drill, Paintbrush].map((Icon, i) => (
+          <span key={i} className="splash__ico" style={{ animationDelay: `${i * 0.6}s` }}><Icon size={28} strokeWidth={2} /></span>
+        ))}
+      </div>
+      <p className="splash__finding"><Search size={18} strokeWidth={2.5} aria-hidden="true" /> Finding the right service...</p>
 
       <div className="splash__wave" aria-hidden="true">
         <svg viewBox="0 0 1440 260" preserveAspectRatio="none" width="100%" height="150" xmlns="http://www.w3.org/2000/svg">
