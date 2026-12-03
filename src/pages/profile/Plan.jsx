@@ -30,6 +30,7 @@ function FeaturedCard({ f, points }) {
           </div>
         )}
         <p className="small muted">{text}</p>
+        {f.boostPending && <div className="banner banner--warn"><h3>Payment under review</h3><p>We are checking your featured boost payment. You will get a message when it is approved.</p></div>}
         {f.canRenew && (f.renewPoints > 0 || f.boostPrice > 0 ? (
           <div className="stack">
             <b className="small">Feature your shop again</b>

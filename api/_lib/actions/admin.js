@@ -10,7 +10,7 @@ import { credit } from '../referral.js';
 import { settings, setSetting } from '../settings.js';
 import { resetFees } from '../fees.js';
 import { getPackage, applyPackage, notify, PERIOD_DAYS } from '../packages.js';
-import { startCycle } from '../featured.js';
+import { startCycle, poolFull } from '../featured.js';
 
 const patch = (path, body) => sb(path, { method: 'PATCH', prefer: 'return=minimal', body });
 const del = (path) => sb(path, { method: 'DELETE', prefer: 'return=minimal' });
@@ -25,7 +25,7 @@ A.dash = async () => {
     sb('provider_reports?status=eq.pending&select=id'), sb('upgrade_requests?status=eq.pending&select=id'),
   ]);
   return { customers: users.filter((u) => u.role === 'regular').length, providers: provs.filter((p) => p.status === 'approved').length, elite: provs.filter((p) => p.is_elite).length,
-    pending: pend.length, requests: reqs.length, reports: reps.length, upgrades: ups.length, uncategorized: (await sb('listings?cat_main=eq.other&select=id')).length };
+    pending: pend.length, requests: reqs.length, reports: reps.length, upgrades: ups.length, uncategorized: (await sb('listings?cat_main=eq.other&select=id')).length, boosts: ((await sb('featured_requests?status=eq.pending&select=id')) || []).length };
 };
 
 /* ── provider applications ── */
@@ -201,6 +201,22 @@ A['featured.rerun'] = async (_a, { id, quota }) => {
   const p = need((await sb(`providers?id=eq.${q(id)}&select=id,status&limit=1`))?.[0], 'Provider not found.');
   if (p.status !== 'approved') throw httpError(400, 'Only approved providers can be featured.');
   await startCycle(id, quota);
+};
+A['boosts.list'] = async (_a, { history }) => ({ items: (await sb(history ? 'featured_requests?status=neq.pending&order=reviewed_at.desc&limit=100' : 'featured_requests?status=eq.pending&order=created_at.asc')) || [] });
+A['boost.approve'] = async (_a, { id }) => {
+  const r = need((await sb(`featured_requests?id=eq.${q(id)}&limit=1`))?.[0], 'Request not found.');
+  if (r.status !== 'pending') throw httpError(409, 'Already handled.');
+  if (await poolFull()) throw httpError(409, 'The featured pool is full. Raise the limit in Settings or wait until some providers finish.');
+  await startCycle(r.provider_id);
+  await patch(`featured_requests?id=eq.${q(id)}`, { status: 'approved', reviewed_at: new Date().toISOString() });
+  await notify(r.user_id, 'Featured boost approved', 'Your payment was approved. Your shop is featured again.', 'success');
+  pushTo(r.user_id, { title: 'Featured boost approved', body: 'Your shop is featured again.', url: '/profile?tab=plan' });
+};
+A['boost.reject'] = async (_a, { id, reason }) => {
+  const r = need((await sb(`featured_requests?id=eq.${q(id)}&limit=1`))?.[0], 'Request not found.');
+  if (r.status !== 'pending') throw httpError(409, 'Already handled.');
+  await patch(`featured_requests?id=eq.${q(id)}`, { status: 'rejected', notes: reason || null, reviewed_at: new Date().toISOString() });
+  await notify(r.user_id, 'Featured boost not approved', `Your featured boost payment could not be approved.\n\nReason: ${reason || 'No reason given. Contact support if this is a mistake.'}`, 'warning');
 };
 A['featured.remove'] = async (_a, { id }) => patch(`providers?id=eq.${q(id)}`, { is_featured: false, featured_impressions: 0, featured_quota: 0, featured_status: null, featured_notice: null });
 

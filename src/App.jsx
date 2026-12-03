@@ -23,6 +23,7 @@ import Pending from './pages/admin/Pending.jsx';
 import Providers from './pages/admin/Providers.jsx';
 import Customers from './pages/admin/Customers.jsx';
 import Upgrades from './pages/admin/Upgrades.jsx';
+import Boosts from './pages/admin/Boosts.jsx';
 import Requests from './pages/admin/Requests.jsx';
 import Reports from './pages/admin/Reports.jsx';
 import Uncategorized from './pages/admin/Uncategorized.jsx';
@@ -75,6 +76,7 @@ export default function App() {
         <Route path="providers" element={<Providers />} />
         <Route path="customers" element={<Customers />} />
         <Route path="upgrades" element={<Upgrades />} />
+        <Route path="boosts" element={<Boosts />} />
         <Route path="requests" element={<Requests />} />
         <Route path="reports" element={<Reports />} />
         <Route path="uncategorized" element={<Uncategorized />} />

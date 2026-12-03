@@ -71,6 +71,23 @@ export async function boostCheckout(user, { method }) {
   return startOnline(method, user.id, { id: BOOST, name: 'Featured boost' }, total, back, cancel);
 }
 
+export async function boostManual(user, { method, reference, amount }) {
+  if (!['gcash', 'maya', 'bank'].includes(method) || !String(reference || '').trim()) throw httpError(400, 'Enter your payment reference number.');
+  const { prov, pkg, u, price } = await boostContext(user);
+  if (!pkg?.is_featured) throw httpError(400, 'Your plan does not include featured placement.');
+  if (u.subscription_end && new Date(u.subscription_end) < new Date()) throw httpError(400, 'Your plan has ended. Renew your plan first.');
+  const finished = !prov.is_featured && (prov.featured_quota || 0) > 0 && (prov.featured_impressions || 0) >= prov.featured_quota;
+  if (!finished) throw httpError(409, 'You can feature your shop again only after your appearances are used up.');
+  if (await poolFull()) throw httpError(409, 'Featured spots are full right now. Please try again later.');
+  if ((await sb(`featured_requests?provider_id=eq.${q(prov.id)}&status=eq.pending&select=id&limit=1`))?.length) throw httpError(409, 'You already have a boost waiting for review.');
+  const ref = String(reference).trim().slice(0, 60);
+  if ((await sb(`featured_requests?reference=eq.${q(ref)}&status=in.(pending,approved)&select=id&limit=1`))?.length) throw httpError(409, 'This reference number was already used.');
+  const paid = Number(amount) || price;
+  await sb('featured_requests', { method: 'POST', prefer: 'return=minimal', body: { provider_id: prov.id, provider_name: prov.biz_name, user_id: user.id, method, reference: ref, amount: paid, status: 'pending' } });
+  const acc = (await sb(`users?id=eq.${q(user.id)}&select=first_name,last_name,email&limit=1`))?.[0];
+  if (acc) mail('payment_notify', { fullName: `${acc.first_name} ${acc.last_name}`, email: acc.email, package: 'Featured boost', method, reference: ref, amount: `₱${paid}`, verified: false });
+}
+
 async function boostVerify(user, { method, ref }) {
   const { prov, price } = await boostContext(user);
   const { txn, amount } = await confirmed(method, ref, user, { id: BOOST, name: 'Featured boost', price });

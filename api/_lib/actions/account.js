@@ -25,12 +25,14 @@ export async function profile(user) {
     settings(),
   ]);
   const used = prov?.featured_impressions || 0, quota = prov?.featured_quota || 0;
+  const boostPending = prov ? !!(await sb(`featured_requests?provider_id=eq.${q(prov.id)}&status=eq.pending&select=id&limit=1`))?.length : false;
   const planLive = !u.subscription_end || new Date(u.subscription_end) > new Date();
   const featured = prov && {
     eligible: !!pkg?.is_featured, active: !!prov.is_featured, elite: !!prov.is_elite, used, quota,
     renewPoints: parseInt(s.featured_renew_points) || 0,
     boostPrice: Number(s.featured_boost_price) || 0,
-    canRenew: !!pkg?.is_featured && planLive && !prov.is_featured && quota > 0 && used >= quota,
+    canRenew: !!pkg?.is_featured && planLive && !prov.is_featured && quota > 0 && used >= quota && !boostPending,
+    boostPending,
   };
   return {
     account: { firstName: u.first_name, lastName: u.last_name, username: u.username, email: u.email, phone: u.phone || '', createdAt: u.created_at, subscriptionStart: u.subscription_start, subscriptionEnd: u.subscription_end, paymentStatus: u.payment_status, avatarUrl: u.avatar_url },
