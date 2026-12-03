@@ -68,7 +68,7 @@ export default function BoostCheckout() {
       <div className="stack stack--lg" style={{ maxWidth: 560 }}>
         <div className="sec sec--tint" style={{ marginBottom: 0 }}>
           <dl className="defs" style={{ marginTop: 0 }}>
-            <dt>Item</dt><dd>Featured boost ({f.quota} appearances)</dd>
+            <dt>Item</dt><dd>Featured boost ({f.boostQuota} appearance{f.boostQuota === 1 ? '' : 's'})</dd>
             <dt>Price</dt><dd className="num">{peso(price)}</dd>
             <dt>Processing fee</dt><dd className="num">{money(fee)}</dd>
             <dt>VAT on fee ({vatPct}%)</dt><dd className="num">{money(vat)}</dd>

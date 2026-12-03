@@ -71,8 +71,6 @@ export default function Plan({ data }) {
         {cur && <PlanPicker plans={[cur]} value={cur.id} onChange={() => {}} name="current" />}
       </section>
 
-      {f && <FeaturedCard f={f} points={data.referral?.points || 0} />}
-
       {pendingUpgrade ? (
         <div className="banner banner--warn"><h3>Upgrade under review</h3><p>We are checking your payment (reference <b>{pendingUpgrade.reference || '—'}</b>). You will get a message when it is approved.</p></div>
       ) : ups.length ? (
@@ -81,6 +79,8 @@ export default function Plan({ data }) {
           <PlanPicker plans={ups} value={pick} onChange={setPick} />
         </section>
       ) : plan?.price > 0 ? <p className="muted">You are on the highest available plan.</p> : null}
+
+      {f && <FeaturedCard f={f} points={data.referral?.points || 0} />}
 
       <Confirm open={!!chosen} title={`Avail ${chosen?.name || ''}?`} confirmLabel="Yes, avail it" onClose={() => setPick('')} onConfirm={() => nav(`/checkout/${chosen.id}`)}>
         {chosen && `You are about to avail ${chosen.name} for ${peso(chosen.price)} / ${PERIOD[chosen.period] || chosen.period}. You will choose how to pay on the next screen.`}
