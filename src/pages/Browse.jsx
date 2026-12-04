@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { House, Car, Trees, Zap, Sparkles, GraduationCap, HeartPulse, Laptop, HardHat, SprayCan, PawPrint, PartyPopper, ChevronRight } from 'lucide-react';
+import { House, Car, Motorbike, Trees, Zap, Sparkles, GraduationCap, HeartPulse, Laptop, HardHat, SprayCan, PawPrint, PartyPopper, ChevronRight } from 'lucide-react';
 import { CATEGORIES } from '../lib/categories.js';
 import Dialog from '../components/ui/Dialog.jsx';
 
-const ICONS = { home: House, auto: Car, garden: Trees, elec: Zap, beauty: Sparkles, edu: GraduationCap, health: HeartPulse, tech: Laptop, build: HardHat, clean: SprayCan, pet: PawPrint, event: PartyPopper };
+const ICONS = { home: House, auto: Car, motor: Motorbike, garden: Trees, elec: Zap, beauty: Sparkles, edu: GraduationCap, health: HeartPulse, tech: Laptop, build: HardHat, clean: SprayCan, pet: PawPrint, event: PartyPopper };
 
 export default function Browse() {
   const [open, setOpen] = useState('');

@@ -24,8 +24,8 @@ export default function Bookings() {
   const full = isPro && data?.limit < 999 && data?.active >= data?.limit;
   const base = { invalidate: ['bookings', 'counts', 'notifications'], onSuccess: () => { setAsk(null); setRate(null); } };
   const cancel = useAct(isPro ? 'bookings.providerCancel' : 'bookings.cancel', { ...base, ok: isPro ? 'Booking closed.' : 'Booking cancelled.' });
-  const accept = useAct('bookings.accept', { ...base, ok: 'Booking accepted. It is now in your active bookings.' });
-  const done = useAct('bookings.done', { ...base, ok: 'Job marked as done. The customer was asked to confirm.' });
+  const accept = useAct('bookings.accept', { ...base, ok: 'Booking accepted.' });
+  const done = useAct('bookings.done', { ...base, ok: 'Job marked as done.' });
   const dispute = useAct('bookings.dispute', { ...base, ok: 'Job disputed.' });
   const complete = useAct('bookings.complete', { ...base, ok: 'Thank you! Booking completed.', onSuccess: () => { base.onSuccess(); bumpAd(); } });
 
@@ -49,11 +49,11 @@ export default function Bookings() {
             const items = [
               b.with.phone && { icon: Phone, label: 'Contact', onClick: () => setContact(b) },
               isPro && b.status === 'pending' && { icon: Check, label: 'Accept', muted: full, onClick: () => (full ? toast(LIMIT_MSG, 'error') : accept.mutate({ id: b.id })) },
-              isPro && b.status === 'active' && { icon: Check, label: 'Mark job done', onClick: () => setAsk({ kind: 'done', b }) },
-              !isPro && b.status === 'done' && { icon: Check, label: 'Confirm and rate', onClick: () => setRate(b) },
+              isPro && b.status === 'active' && { icon: Check, label: 'Job done', onClick: () => setAsk({ kind: 'done', b }) },
+              !isPro && b.status === 'done' && { icon: Check, label: 'Confirm', onClick: () => setRate(b) },
               !isPro && b.status === 'completed' && !b.rating && { icon: Star, label: 'Leave a rating', onClick: () => setRate(b) },
               !isPro && b.status === 'done' && { icon: TriangleAlert, label: 'Dispute', danger: true, onClick: () => setAsk({ kind: 'dispute', b }) },
-              open && { icon: X, label: isPro && b.status === 'pending' ? 'Reject' : 'Cancel booking', danger: true, onClick: () => setAsk({ kind: 'cancel', b }) },
+              open && { icon: X, label: isPro && b.status === 'pending' ? 'Reject' : 'Cancel', danger: true, onClick: () => setAsk({ kind: 'cancel', b }) },
             ];
             return (
               <li key={b.id} className="row booking">
@@ -92,7 +92,7 @@ export default function Bookings() {
       </Dialog>
 
       <Confirm open={ask?.kind === 'cancel'} title={isPro && ask?.b.status === 'pending' ? 'Reject this booking?' : 'Cancel this booking?'} confirmLabel={isPro && ask?.b.status === 'pending' ? 'Yes, reject' : 'Yes, cancel'} danger busy={cancel.isPending} onClose={() => setAsk(null)} onConfirm={() => cancel.mutate({ id: ask.b.id })}>The other person will be notified.</Confirm>
-      <Confirm open={ask?.kind === 'done'} title="Mark this job as done?" confirmLabel="Mark done" busy={done.isPending} onClose={() => setAsk(null)} onConfirm={() => done.mutate({ id: ask.b.id })}>The customer is asked to confirm and rate. Only do this when the work is finished.</Confirm>
+      <Confirm open={ask?.kind === 'done'} title="Mark this job as done?" confirmLabel="Job done" busy={done.isPending} onClose={() => setAsk(null)} onConfirm={() => done.mutate({ id: ask.b.id })}>The customer is asked to confirm and rate. Only do this when the work is finished.</Confirm>
       <Confirm open={ask?.kind === 'dispute'} title="Dispute this job?" confirmLabel="Dispute" danger busy={dispute.isPending} onClose={() => setAsk(null)} onConfirm={() => dispute.mutate({ id: ask.b.id })}>This closes the booking as disputed. Talk to the provider to sort it out, then book again if needed.</Confirm>
       <RateDialog b={rate} user={user} busy={complete.isPending} onClose={() => setRate(null)} onSubmit={(p) => complete.mutate({ id: rate.id, ...p })} />
     </>

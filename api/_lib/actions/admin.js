@@ -387,7 +387,7 @@ A['suspicious.list'] = async () => {
   const flags = new Map();
   const add = (r, points, reason) => {
     if (r.admin_cleared) return;
-    const f = flags.get(r.id) || { id: r.id, provider: pn[r.provider_id], user: un[r.regular_user_id], stars: r.stars, date: r.created_at, score: 0, reasons: [] };
+    const f = flags.get(r.id) || { id: r.id, provider: pn[r.provider_id], user: un[r.regular_user_id], stars: r.stars, date: r.created_at, score: 0, reasons: [], warned: !!r.admin_warned };
     if (!f.reasons.includes(reason)) { f.reasons.push(reason); f.score += points; }
     flags.set(r.id, f);
   };
@@ -433,9 +433,24 @@ A['suspicious.list'] = async () => {
   return { items };
 };
 A['rating.clear'] = async (_a, { id }) => patch(`ratings?id=eq.${q(id)}`, { admin_cleared: true });
-A['rating.delete'] = async (_a, { id, fault }) => {
+A['rating.warn'] = async (_a, { id, fault }) => {
   const r = need((await sb(`ratings?id=eq.${q(id)}&select=provider_id,regular_user_id&limit=1`))?.[0], 'Rating not found.');
-  await del(`ratings?id=eq.${q(id)}`);
+  const prov = (await sb(`providers?id=eq.${q(r.provider_id)}&select=user_id&limit=1`))?.[0];
+  const targets = fault === 'provider' ? [prov?.user_id] : fault === 'both' ? [r.regular_user_id, prov?.user_id] : [r.regular_user_id];
+  for (const uid of targets.filter(Boolean)) {
+    await notify(uid, 'Notice: unusual rating activity', 'Our team noticed unusual activity on a recent rating linked to your account. Fake, self-given or abusive ratings are not allowed on Fixia.\n\nThis is a friendly notice and nothing was removed. If it happens again, the rating will be removed and your account may receive warning points.', 'warning');
+    pushTo(uid, { title: 'Notice from Fixia', body: 'We noticed unusual rating activity linked to your account.', url: '/' });
+  }
+  await patch(`ratings?id=eq.${q(id)}`, { admin_warned: true });
+};
+A['rating.delete'] = async (_a, { id, fault }) => {
+  const r = need((await sb(`ratings?id=eq.${q(id)}&select=provider_id,regular_user_id,inquiry_id&limit=1`))?.[0], 'Rating not found.');
+  const gone = await sb(`ratings?id=eq.${q(id)}`, { method: 'DELETE' });
+  if (!gone?.length) {
+    await patch(`ratings?id=eq.${q(id)}`, { admin_cleared: true });
+    throw httpError(500, 'The rating could not be deleted. Check the ratings table in Supabase.');
+  }
+  if (r.inquiry_id && fault !== 'provider') await del(`inquiries?id=eq.${q(r.inquiry_id)}`);   // fake booking goes too
   const all = (await sb(`ratings?provider_id=eq.${q(r.provider_id)}&select=stars`)) || [];
   await patch(`providers?id=eq.${q(r.provider_id)}`, { avg_rating: all.length ? Math.round((all.reduce((s, x) => s + x.stars, 0) / all.length) * 10) / 10 : 0, total_ratings: all.length });
 

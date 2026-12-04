@@ -433,3 +433,30 @@ img, svg, video, canvas { max-width: 100%; }
 .booking__top { grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; }
 .booking__foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: auto; }
 .booking__note { min-height: 0; }
+
+/* Provider page banner: light, mostly white */
+.hero { background: linear-gradient(180deg, var(--brand-light) 0%, var(--card) 70%); border: 1px solid var(--line); box-shadow: var(--shadow-sm); color: var(--text); }
+.hero__name { color: var(--navy); }
+.hero__service { color: var(--text-3); }
+.hero__avatar { background: linear-gradient(135deg, var(--brand), var(--brand-dark)); color: #fff; box-shadow: 0 4px 12px rgba(242, 98, 43, .25); }
+.hbadge--green { background: var(--ok-tint); color: var(--ok); }
+.hbadge--gold { background: var(--warn-tint); color: var(--warn); }
+.stats-bar { background: var(--line); border-top: 1px solid var(--line); }
+.stats-bar > div { background: var(--card); }
+.stats-bar b { color: var(--navy); }
+.stats-bar span { color: var(--text-3); }
+.herobtn { background: var(--bg); color: var(--text-2); border: 1px solid var(--line); }
+.herobtn:hover:not(:disabled) { background: var(--brand-light); color: var(--brand); }
+.herobtn[aria-pressed='true'] { background: var(--brand); color: #fff; }
+
+/* Featured provider cards: light instead of navy */
+.fcard { background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-sm); color: var(--text); }
+@media (hover: hover) { a.fcard:hover { box-shadow: var(--shadow-md); border-color: var(--brand); } }
+.fcard__img { background: linear-gradient(180deg, var(--brand-light) 0%, var(--card) 100%); }
+.fcard__img img, .fcard__img > span { border: 2px solid #fff; box-shadow: 0 4px 12px rgba(242, 98, 43, .2); }
+.fcard__badge { background: var(--warn-tint); color: var(--warn); }
+.fcard__rating { background: #fff; border: 1px solid var(--line); color: var(--navy); box-shadow: var(--shadow-sm); }
+.fcard__rating svg { color: var(--gold); }
+.fcard__name { color: var(--navy); }
+.fcard__service { color: var(--brand); font-weight: 600; }
+.fcard__loc { color: var(--text-3); }
