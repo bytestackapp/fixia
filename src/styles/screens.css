@@ -417,7 +417,6 @@ img, svg, video, canvas { max-width: 100%; }
 .hero__inner { padding-right: 44px; }
 .hero__name { overflow-wrap: anywhere; }
 
-
 /* Featured strip: 8 cards, 2 per row on phones, 4 per row on desktop */
 .featured { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .featured > li { flex: none; min-width: 0; max-width: none; }
@@ -429,3 +428,8 @@ img, svg, video, canvas { max-width: 100%; }
 /* Featured skeleton avatar: same size as the real card avatar */
 .fcard__skel { width: 64px; height: 64px; border-radius: 16px; }
 @media (min-width: 900px) { .fcard__skel { width: 96px; height: 96px; border-radius: 22px; } }
+
+/* Bookings: menu icon at the top right, description limited to 2 lines with "..." */
+.booking__top { grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: start; }
+.booking .kebab { align-self: start; }
+.booking__note { min-height: 0; }

@@ -50,7 +50,7 @@ export default function Home() {
         <div className="section-head"><h2 id="h-feat">Featured Providers</h2></div>
         {isLoading ? <FeaturedSkeleton /> : error ? <ErrorState error={error} retry={refetch} /> :
           data.featured.length ? <ul className="featured">{data.featured.map((p) => <FeaturedCard key={p.id} p={p} />)}</ul> :
-          <Empty title={label ? 'No featured providers in your selected area' : 'No featured providers yet'} />}
+          <Empty title={label ? 'No featured providers in this area yet' : 'No featured providers yet'} />}
       </section>
 
       <section className="section" aria-labelledby="h-near">
