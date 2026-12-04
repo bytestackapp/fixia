@@ -25,7 +25,8 @@ A.dash = async () => {
     sb('provider_reports?status=eq.pending&select=id'), sb('upgrade_requests?status=eq.pending&select=id'),
   ]);
   return { customers: users.filter((u) => u.role === 'regular').length, providers: provs.filter((p) => p.status === 'approved').length, elite: provs.filter((p) => p.is_elite).length,
-    pending: pend.length, requests: reqs.length, reports: reps.length, upgrades: ups.length, uncategorized: (await sb('listings?cat_main=eq.other&select=id')).length, boosts: ((await sb('featured_requests?status=eq.pending&select=id')) || []).length };
+    pending: pend.length, requests: reqs.length, reports: reps.length, upgrades: ups.length, uncategorized: (await sb('listings?cat_main=eq.other&select=id')).length, boosts: ((await sb('featured_requests?status=eq.pending&select=id')) || []).length,
+    suspicious: ((await A['suspicious.list']().catch(() => ({ items: [] }))).items || []).length };
 };
 
 /* ── provider applications ── */
