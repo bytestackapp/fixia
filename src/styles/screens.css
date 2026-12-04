@@ -430,6 +430,6 @@ img, svg, video, canvas { max-width: 100%; }
 @media (min-width: 900px) { .fcard__skel { width: 96px; height: 96px; border-radius: 22px; } }
 
 /* Bookings: menu icon at the top right, description limited to 2 lines with "..." */
-.booking__top { grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: start; }
-.booking .kebab { align-self: start; }
+.booking__top { grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; }
+.booking__foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: auto; }
 .booking__note { min-height: 0; }

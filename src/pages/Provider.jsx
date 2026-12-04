@@ -26,7 +26,7 @@ export default function Provider() {
   const [menu, setMenu] = useState(false);
   useEffect(() => { if (data) bumpAd(); }, [data?.provider.id]);   // eslint-disable-line
   const refetchAll = { invalidate: ['bookings', 'counts', 'provider'] };
-  const book = useAct('bookings.create', { ...refetchAll, ok: 'Booking sent. The provider has been notified. Track it under Bookings.', onSuccess: () => { setDlg(null); bumpAd(); } });
+  const book = useAct('bookings.create', { ...refetchAll, ok: 'Booking sent. Track it under Bookings.', onSuccess: () => { setDlg(null); bumpAd(); } });
   const report = useAct('report.submit', { ...refetchAll, ok: 'Report received. Our team will review it within 24–48 hours.', onSuccess: () => setDlg(null) });
 
   const goBack = () => (window.history.length > 1 ? nav(-1) : nav('/'));
@@ -143,7 +143,7 @@ export default function Provider() {
       <Dialog open={dlg === 'book'} onClose={() => setDlg(null)} title={`Book ${p.name}`}>
         <p className="muted small">Agree on the details with the provider first (Contact), then describe the job here so both of you have a record.</p>
         <Field as="select" label="Service" value={form.listing} onChange={(e) => setForm({ ...form, listing: e.target.value })}><option value="">Select…</option>{listings.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}</Field>
-        <Field as="textarea" label="Job description" maxLength={500} placeholder="e.g. Aircon cleaning, 1 unit 1.5HP, agreed ₱500, Quezon City" value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />
+        <Field as="textarea" label="Job description" maxLength={100} hint="Up to 100 characters." placeholder="e.g. Aircon cleaning, 1 unit 1.5HP, agreed ₱500, Quezon City" value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />
         <div className="dlg__actions"><Button loading={book.isPending} onClick={() => book.mutate({ providerId: id, listingId: form.listing, message: form.text })}>Send booking</Button><Button variant="quiet" onClick={() => setDlg(null)}>Cancel</Button></div>
       </Dialog>
       <Dialog open={dlg === 'report'} onClose={() => setDlg(null)} title="Report this provider">

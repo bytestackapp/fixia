@@ -71,7 +71,7 @@ export function IconBtn({ icon: Icon, label, variant = 'secondary', size = 'sm',
   );
 }
 /* three-dot menu: items = [{ icon, label, onClick, danger }]  (falsy items are skipped) */
-export function Menu({ items }) {
+export function Menu({ items, label, icon: Trigger = MoreVertical }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   useEffect(() => {
@@ -83,7 +83,9 @@ export function Menu({ items }) {
   }, [open]);
   return (
     <div className="kebab" ref={ref}>
-      <IconBtn icon={MoreVertical} label="Actions" aria-expanded={open} onClick={() => setOpen(!open)} />
+      {label
+        ? <button type="button" className="btn btn--secondary btn--sm" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}><Trigger size={16} aria-hidden="true" />{label}</button>
+        : <IconBtn icon={MoreVertical} label="Actions" aria-expanded={open} onClick={() => setOpen(!open)} />}
       {open && (
         <ul className="kebab__menu" role="menu">
           {items.filter(Boolean).map(({ icon: Icon, label, onClick, danger }) => (

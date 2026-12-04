@@ -1,32 +1,37 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Star, Eye, Phone, MessageSquare, Check, TriangleAlert, X } from 'lucide-react';
+import { Star, Phone, MessageSquare, Check, TriangleAlert, X } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { useBookings, useCounts, useAct } from '../lib/queries.js';
-import { ago } from '../lib/format.js';
 import { bumpAd } from '../lib/ads.jsx';
+import { toast } from '../lib/toast.jsx';
 import Avatar from '../components/Avatar.jsx';
 import Button from '../components/ui/Button.jsx';
 import Dialog, { Confirm } from '../components/ui/Dialog.jsx';
 import { Tabs, Status, StarPicker } from '../components/ui/Kit.jsx';
 import { RowsSkeleton, ErrorState, Empty } from '../components/States.jsx';
-import { Menu } from './admin/kit.jsx';
 
 const LABEL = { pending: ['Pending', 'warn'], active: ['Active', 'ok'], done: ['Marked done', 'signal'], completed: ['Completed', 'ok'], cancelled: ['Cancelled', 'neutral'], disputed: ['Disputed', 'danger'] };
 const TABS = [['all', 'All'], ['pending', 'Pending'], ['active', 'Active'], ['done', 'Done'], ['completed', 'Completed']];
+const LIMIT_MSG = 'Limit reached. Please finish your active bookings first or upgrade your plan.';
+const short = (t) => (t.length > 100 ? `${t.slice(0, 100).trimEnd()}…` : t);
 
 export default function Bookings() {
   const { user } = useAuth(); const isPro = user.role === 'provider';
   const { data, error, isLoading, refetch } = useBookings();
   const counts = useCounts().data?.unread || 0;
-  const [tab, setTab] = useState('all'), [ask, setAsk] = useState(null), [rate, setRate] = useState(null), [view, setView] = useState(null);
+  const [tab, setTab] = useState('all'), [ask, setAsk] = useState(null), [rate, setRate] = useState(null), [contact, setContact] = useState(null);
+  const full = isPro && data?.limit < 999 && data?.active >= data?.limit;
   const base = { invalidate: ['bookings', 'counts', 'notifications'], onSuccess: () => { setAsk(null); setRate(null); } };
-  const cancel = useAct(isPro ? 'bookings.providerCancel' : 'bookings.cancel', { ...base, ok: 'Booking cancelled.' });
+  const cancel = useAct(isPro ? 'bookings.providerCancel' : 'bookings.cancel', { ...base, ok: isPro ? 'Booking closed.' : 'Booking cancelled.' });
+  const accept = useAct('bookings.accept', { ...base, ok: 'Booking accepted. It is now in your active bookings.' });
   const done = useAct('bookings.done', { ...base, ok: 'Job marked as done. The customer was asked to confirm.' });
   const dispute = useAct('bookings.dispute', { ...base, ok: 'Job disputed.' });
   const complete = useAct('bookings.complete', { ...base, ok: 'Thank you! Booking completed.', onSuccess: () => { base.onSuccess(); bumpAd(); } });
 
-  const list = (data?.items || []).filter((b) => tab === 'all' || b.status === tab);
+  const list = (data?.items || [])
+    .filter((b) => tab === 'all' || b.status === tab)
+    .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
   return (
     <>
       <header className="page-head"><h1>{isPro ? 'Jobs' : 'Bookings'}</h1>
@@ -42,14 +47,13 @@ export default function Bookings() {
             const [text, kind] = LABEL[b.status] || [b.status, 'neutral'];
             const open = ['pending', 'active'].includes(b.status);
             const items = [
-              { icon: Eye, label: 'View details', onClick: () => setView(b) },
-              b.with.phone && { icon: Phone, label: 'Call', onClick: () => { window.location.href = `tel:${b.with.phone}`; } },
-              b.with.phone && { icon: MessageSquare, label: 'SMS', onClick: () => { window.location.href = `sms:${b.with.phone}`; } },
-              isPro && open && { icon: Check, label: 'Mark job done', onClick: () => setAsk({ kind: 'done', b }) },
+              b.with.phone && { icon: Phone, label: 'Contact', onClick: () => setContact(b) },
+              isPro && b.status === 'pending' && { icon: Check, label: 'Accept', muted: full, onClick: () => (full ? toast(LIMIT_MSG, 'error') : accept.mutate({ id: b.id })) },
+              isPro && b.status === 'active' && { icon: Check, label: 'Mark job done', onClick: () => setAsk({ kind: 'done', b }) },
               !isPro && b.status === 'done' && { icon: Check, label: 'Confirm and rate', onClick: () => setRate(b) },
               !isPro && b.status === 'completed' && !b.rating && { icon: Star, label: 'Leave a rating', onClick: () => setRate(b) },
               !isPro && b.status === 'done' && { icon: TriangleAlert, label: 'Dispute', danger: true, onClick: () => setAsk({ kind: 'dispute', b }) },
-              open && { icon: X, label: 'Cancel booking', danger: true, onClick: () => setAsk({ kind: 'cancel', b }) },
+              open && { icon: X, label: isPro && b.status === 'pending' ? 'Reject' : 'Cancel booking', danger: true, onClick: () => setAsk({ kind: 'cancel', b }) },
             ];
             return (
               <li key={b.id} className="row booking">
@@ -62,34 +66,32 @@ export default function Bookings() {
                   </div>
                   <div className="booking__state">
                     <Status kind={kind}>{text}</Status>
-                    <span className="prow__where">{ago(b.updatedAt)}</span>
+                    {b.rating && <span className="stars" role="img" aria-label={`Rated ${b.rating.stars} out of 5`}>{Array.from({ length: 5 }, (_, k) => <Star key={k} size={14} fill={k < b.rating.stars ? 'currentColor' : 'none'} strokeWidth={k < b.rating.stars ? 0 : 1.5} />)}</span>}
                   </div>
-                  <Menu items={items} />
                 </div>
-                {b.rating && <span className="stars" role="img" aria-label={`Rated ${b.rating.stars} out of 5`}>{Array.from({ length: 5 }, (_, k) => <Star key={k} size={14} fill={k < b.rating.stars ? 'currentColor' : 'none'} strokeWidth={k < b.rating.stars ? 0 : 1.5} />)}</span>}
-                <p className="booking__note">{b.message || 'No job details.'}</p>
+                <p className="booking__note">{short(b.message || 'No job details.')}</p>
+                <div className="booking__foot">{items.filter(Boolean).map(({ icon: Icon, label, onClick, danger, muted }) => <Button key={label} size="sm" variant={danger ? 'danger' : 'secondary'} aria-disabled={muted || undefined} style={muted ? { opacity: 0.55 } : undefined} onClick={onClick}><Icon size={14} aria-hidden="true" />{label}</Button>)}</div>
               </li>
             );
           })}
         </ul>
       )}
 
-      <Dialog open={!!view} onClose={() => setView(null)} title="Booking details">
-        {view && (
+      <Dialog open={!!contact} onClose={() => setContact(null)} title="Contact">
+        {contact && (
           <>
-            <dl className="defs">
-              <dt>{isPro ? 'Customer' : 'Provider'}</dt><dd>{view.with.name}</dd>
-              {view.service && <><dt>Service</dt><dd>{view.service}</dd></>}
-              <dt>Status</dt><dd>{(LABEL[view.status] || [view.status])[0]}</dd>
-              <dt>Updated</dt><dd>{ago(view.updatedAt)}</dd>
-            </dl>
-            <div className="info-box"><b>Job description</b><p className="small" style={{ whiteSpace: 'pre-wrap', marginTop: 4 }}>{view.message || 'No job details.'}</p></div>
-            <div className="dlg__actions"><Button variant="secondary" onClick={() => setView(null)}>Close</Button></div>
+            <p className="muted small">{isPro ? 'Customer' : 'Provider'}: <b>{contact.with.name}</b></p>
+            <div className="info-box"><div className="info-row"><span>Mobile number</span><b className="num">{contact.with.phone}</b></div></div>
+            <div className="dlg__actions">
+              <a className="btn btn--primary" href={`tel:${contact.with.phone}`}><Phone size={16} aria-hidden="true" /> Call</a>
+              <a className="btn btn--secondary" href={`sms:${contact.with.phone}`}><MessageSquare size={16} aria-hidden="true" /> Message</a>
+              <Button variant="quiet" onClick={() => setContact(null)}>Cancel</Button>
+            </div>
           </>
         )}
       </Dialog>
 
-      <Confirm open={ask?.kind === 'cancel'} title="Cancel this booking?" confirmLabel="Yes, cancel" danger busy={cancel.isPending} onClose={() => setAsk(null)} onConfirm={() => cancel.mutate({ id: ask.b.id })}>The other person will be notified.</Confirm>
+      <Confirm open={ask?.kind === 'cancel'} title={isPro && ask?.b.status === 'pending' ? 'Reject this booking?' : 'Cancel this booking?'} confirmLabel={isPro && ask?.b.status === 'pending' ? 'Yes, reject' : 'Yes, cancel'} danger busy={cancel.isPending} onClose={() => setAsk(null)} onConfirm={() => cancel.mutate({ id: ask.b.id })}>The other person will be notified.</Confirm>
       <Confirm open={ask?.kind === 'done'} title="Mark this job as done?" confirmLabel="Mark done" busy={done.isPending} onClose={() => setAsk(null)} onConfirm={() => done.mutate({ id: ask.b.id })}>The customer is asked to confirm and rate. Only do this when the work is finished.</Confirm>
       <Confirm open={ask?.kind === 'dispute'} title="Dispute this job?" confirmLabel="Dispute" danger busy={dispute.isPending} onClose={() => setAsk(null)} onConfirm={() => dispute.mutate({ id: ask.b.id })}>This closes the booking as disputed. Talk to the provider to sort it out, then book again if needed.</Confirm>
       <RateDialog b={rate} user={user} busy={complete.isPending} onClose={() => setRate(null)} onSubmit={(p) => complete.mutate({ id: rate.id, ...p })} />

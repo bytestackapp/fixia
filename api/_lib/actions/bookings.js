@@ -4,8 +4,9 @@ import { pushTo } from '../push.js';
 import { mail } from '../mail.js';
 import { credit } from '../referral.js';
 import { clientIp } from '../http.js';
+import { getPackage } from '../packages.js';
 
-const providerOf = async (user) => (await sb(`providers?user_id=eq.${q(user.id)}&select=id,biz_name,user_id&limit=1`))?.[0];
+const providerOf = async (user) => (await sb(`providers?user_id=eq.${q(user.id)}&select=id,biz_name,user_id,package_id&limit=1`))?.[0];
 const inquiry = async (id) => { const r = (await sb(`inquiries?id=eq.${q(id)}&limit=1`))?.[0]; if (!r) throw httpError(404, 'Booking not found.'); return r; };
 const mine = (user, inq) => { if (user.role !== 'admin' && user.id !== inq.regular_user_id) throw httpError(403, 'This is not your booking.'); };
 const patch = (id, body) => sb(`inquiries?id=eq.${q(id)}`, { method: 'PATCH', prefer: 'return=minimal', body });
@@ -18,19 +19,20 @@ export async function list(user) {
     const rows = (await sb(`inquiries?provider_id=eq.${q(prov.id)}&order=updated_at.desc&limit=200`)) || [];
     const ids = [...new Set(rows.map((r) => r.regular_user_id))];
     const us = ids.length ? (await sb(`users?id=in.(${ids.map(q).join(',')})&select=id,first_name,last_name,phone`)) || [] : [];
-    return { items: rows.map((r) => { const c = us.find((u) => u.id === r.regular_user_id); return shape(r, { name: c ? `${c.first_name} ${c.last_name}` : 'Customer', phone: ['pending', 'active'].includes(r.status) ? c?.phone : null }); }) };
+    const pkg = await getPackage(prov.package_id);
+    return { limit: pkg?.booking_limit ?? 5, active: rows.filter((r) => r.status === 'active').length, items: rows.map((r) => { const c = us.find((u) => u.id === r.regular_user_id); return shape(r, { name: c ? `${c.first_name} ${c.last_name}` : 'Customer', phone: ['pending', 'active'].includes(r.status) ? c?.phone : null }); }) };
   }
   const rows = (await sb(`inquiries?regular_user_id=eq.${q(user.id)}&order=updated_at.desc&limit=200`)) || [];
   const pids = [...new Set(rows.map((r) => r.provider_id))];
   const provs = pids.length ? (await sb(`providers?id=in.(${pids.map(q).join(',')})&select=id,biz_name,city_name,province_name,user_id,avatar_url`)) || [] : [];
   const us = provs.length ? (await sb(`users?id=in.(${provs.map((p) => q(p.user_id)).join(',')})&select=id,phone`)) || [] : [];
-  return { items: rows.map((r) => { const p = provs.find((x) => x.id === r.provider_id) || {}; return shape(r, { id: p.id, name: p.biz_name || 'Provider', avatarUrl: p.avatar_url, location: [p.city_name, p.province_name].filter(Boolean).join(', '), phone: ['active', 'done'].includes(r.status) ? us.find((u) => u.id === p.user_id)?.phone : null }); }) };
+  return { items: rows.map((r) => { const p = provs.find((x) => x.id === r.provider_id) || {}; return shape(r, { id: p.id, name: p.biz_name || 'Provider', avatarUrl: p.avatar_url, location: [p.city_name, p.province_name].filter(Boolean).join(', '), phone: ['pending', 'active', 'done'].includes(r.status) ? us.find((u) => u.id === p.user_id)?.phone : null }); }) };
 }
 
 export async function create(user, { providerId, listingId, message }, req) {
   if (user.role !== 'regular') throw httpError(403, 'Only customer accounts can book.');
   const text = String(message || '').trim();
-  if (text.length < 10 || text.length > 500) throw httpError(400, 'Describe the job in 10–500 characters.');
+  if (text.length < 10 || text.length > 100) throw httpError(400, 'Describe the job in 10–100 characters.');
   const prov = (await sb(`providers?id=eq.${q(providerId)}&status=eq.approved&select=id,user_id&limit=1`))?.[0];
   if (!prov) throw httpError(404, 'This provider is not available.');
   const listing = (await sb(`listings?id=eq.${q(listingId)}&provider_id=eq.${q(providerId)}&is_active=eq.true&select=id,title&limit=1`))?.[0];
@@ -66,9 +68,20 @@ export async function providerCancel(user, { id }) {
   await patch(id, { status: 'cancelled', user_has_unread: true, provider_has_unread: false });
   pushTo(inq.regular_user_id, { title: 'Booking cancelled by provider', url: '/bookings' });
 }
+export async function accept(user, { id }) {
+  const inq = await inquiry(id); await ownProvider(user, inq);
+  if (inq.status !== 'pending') throw httpError(409, 'This booking is not waiting for a reply.');
+  const prov = (await sb(`providers?id=eq.${q(inq.provider_id)}&select=package_id&limit=1`))?.[0];
+  const pkg = await getPackage(prov?.package_id);
+  const limit = pkg?.booking_limit ?? 5;
+  const active = (await sb(`inquiries?provider_id=eq.${q(inq.provider_id)}&status=eq.active&select=id`)) || [];
+  if (limit < 999 && active.length >= limit) throw httpError(409, 'Limit reached. Please finish your active bookings first or upgrade your plan.');
+  await patch(id, { status: 'active', user_has_unread: true, provider_has_unread: false });
+  pushTo(inq.regular_user_id, { title: 'Booking accepted', body: 'The provider accepted your booking.', url: '/bookings' });
+}
 export async function markDone(user, { id }) {
   const inq = await inquiry(id); await ownProvider(user, inq);
-  if (!['pending', 'active'].includes(inq.status)) throw httpError(409, 'This booking is not open.');
+  if (inq.status !== 'active') throw httpError(409, 'Accept the booking first, then mark it done.');
   await patch(id, { status: 'done', user_has_unread: true, provider_has_unread: false });
   pushTo(inq.regular_user_id, { title: 'Job marked as done', body: 'Confirm and leave a rating.', url: '/bookings' });
 }
