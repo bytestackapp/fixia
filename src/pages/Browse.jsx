@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { House, Car, Motorbike, Trees, Zap, Sparkles, GraduationCap, HeartPulse, Laptop, HardHat, SprayCan, PawPrint, PartyPopper, ChevronRight } from 'lucide-react';
-import { CATEGORIES } from '../lib/categories.js';
+import { House, ChevronRight } from 'lucide-react';
+import { CATEGORIES, CAT_ICONS } from '../lib/categories.js';
 import Dialog from '../components/ui/Dialog.jsx';
-
-const ICONS = { home: House, auto: Car, motor: Motorbike, garden: Trees, elec: Zap, beauty: Sparkles, edu: GraduationCap, health: HeartPulse, tech: Laptop, build: HardHat, clean: SprayCan, pet: PawPrint, event: PartyPopper };
 
 export default function Browse() {
   const [open, setOpen] = useState('');
@@ -19,7 +17,7 @@ export default function Browse() {
       </header>
       <div className="cat-grid">
         {CATEGORIES.map((c) => {
-          const Icon = ICONS[c.key] || House;
+          const Icon = CAT_ICONS[c.key] || House;
           return (
             <button key={c.key} type="button" data-cat={c.key} className="cat-card" onClick={() => setOpen(c.key)}>
               <span className="cat-icon-wrap"><Icon size={22} aria-hidden="true" /></span>

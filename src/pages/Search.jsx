@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { MapPin, ArrowUpDown, Check, SlidersHorizontal, ChevronRight, House } from 'lucide-react';
+import { MapPin, ArrowUpDown, Check, SlidersHorizontal, ChevronRight, House, Search as SearchIcon } from 'lucide-react';
 import { useLocation } from '../lib/location.jsx';
 import { useProviders } from '../lib/queries.js';
 import { CATEGORIES, CAT_ICONS, catLabel } from '../lib/categories.js';
@@ -22,10 +22,10 @@ export default function Search() {
   const [catOpen, setCatOpen] = useState(false), [subOpen, setSubOpen] = useState(false), [filterOpen, setFilterOpen] = useState(false);
   const p = { q: sp.get('q') || '', cat: sp.get('cat') || '', sub: sp.get('sub') || '', filter: sp.get('filter') || '', sort: sp.get('sort') || '', limit: Number(sp.get('n')) || PAGE };
 
-  // typing waits 300ms before asking the server
+  // the search runs only when the person presses Enter or taps the search icon
   const [text, setText] = useState(p.q);
-  useEffect(() => { const t = setTimeout(() => set({ q: text }), 300); return () => clearTimeout(t); }, [text]);   // eslint-disable-line
   useEffect(() => { setText(sp.get('q') || ''); }, [sp.get('q')]);   // eslint-disable-line
+  function submitSearch(e) { e.preventDefault(); set({ q: text.trim() }); }
   function set(patch) {
     const next = new URLSearchParams(sp);
     Object.entries({ ...patch, n: '' }).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)));
@@ -44,10 +44,11 @@ export default function Search() {
   return (
     <>
       <header className="page-head"><h1>Search</h1><p>Find providers by service, name or area.</p></header>
-      <div role="search">
+      <form className="sbar" role="search" onSubmit={submitSearch}>
         <label className="sr-only" htmlFor="s-q">Search services or providers</label>
-        <input id="s-q" className="input" type="search" placeholder="Plumber, aircon cleaning, tutor…" value={text} onChange={(e) => setText(e.target.value)} />
-      </div>
+        <input id="s-q" className="sbar__input" type="search" enterKeyHint="search" placeholder="Plumber, aircon cleaning, tutor…" value={text} onChange={(e) => setText(e.target.value)} />
+        <button type="submit" className="sbar__btn" aria-label="Search"><SearchIcon size={18} aria-hidden="true" /></button>
+      </form>
 
       <div className="results-bar" aria-live="polite" style={{ marginTop: 'var(--s4)' }}>
         <span className="results-count">
