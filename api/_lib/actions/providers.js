@@ -113,7 +113,7 @@ export async function get(user, { id }) {
     sb(`ratings?provider_id=eq.${q(id)}&order=created_at.desc&limit=50&select=stars,comment,created_at,display_name`),
     sb(`saved_providers?user_id=eq.${q(user.id)}&provider_id=eq.${q(id)}&select=provider_id&limit=1`),
     sb(`provider_reports?user_id=eq.${q(user.id)}&provider_id=eq.${q(id)}&select=id&limit=1`),
-    sb(`inquiries?regular_user_id=eq.${q(user.id)}&provider_id=eq.${q(id)}&status=in.(inquiry,pending,active,done)&order=created_at.desc&select=id,status&limit=1`),
+    sb(`inquiries?regular_user_id=eq.${q(user.id)}&provider_id=eq.${q(id)}&status=in.(pending,active,done)&select=id&limit=1`),
   ]);
   return {
     provider: { ...shape(prov, listings || []), bio: prov.biz_desc || '', street: prov.street_addr || '', memberSince: prov.created_at },
@@ -121,8 +121,7 @@ export async function get(user, { id }) {
     reviews: (reviews || []).map((r) => ({ stars: r.stars, comment: r.comment || '', createdAt: r.created_at, name: r.display_name || 'Customer' })),
     saved: !!saved?.length,
     reported: !!reported?.length,
-    booking: openBooking?.[0] && openBooking[0].status !== 'inquiry' ? openBooking[0].id : null,
-    chat: openBooking?.[0]?.id || null,
+    booking: openBooking?.[0]?.id || null,
     isOwn: prov.user_id === user.id,
   };
 }

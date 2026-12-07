@@ -1,93 +1,142 @@
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Send } from 'lucide-react';
+import { Send, ClipboardList, FileText, Trash2, ChevronRight } from 'lucide-react';
 import { call } from '../lib/api.js';
 import { toast } from '../lib/toast.jsx';
 import { ago } from '../lib/format.js';
-import Dialog from './ui/Dialog.jsx';
+import Dialog, { Confirm } from './ui/Dialog.jsx';
 import Button from './ui/Button.jsx';
+import Field from './ui/Field.jsx';
+import { Menu } from '../pages/admin/kit.jsx';
 
-function Thread({ id }) {
+/* b = { providerId } (customer opens from a provider page) | { bookingId } | { convId }, plus with: { name } */
+export default function ChatDialog({ b, onClose }) {
   const qc = useQueryClient();
-  const { data, error } = useQuery({ queryKey: ['chat', id], queryFn: () => call('chat.list', { id }), staleTime: 0 });
-  const [text, setText] = useState(''), [busy, setBusy] = useState(false);
-  const [booking, setBooking] = useState(false), [job, setJob] = useState('');
+  const key = b ? (b.convId || b.providerId || b.bookingId) : null;
+  const { data, error } = useQuery({
+    queryKey: ['chat', key],
+    queryFn: () => call('chat.list', { id: b.convId, providerId: b.providerId, bookingId: b.bookingId }),
+    enabled: !!b, staleTime: 0, refetchInterval: b ? 8000 : false,
+  });
+  const [text, setText] = useState(''), [busy, setBusy] = useState(false), [dlg, setDlg] = useState(null), [form, setForm] = useState({ listing: '', job: '' });
   const box = useRef(null);
   const n = data?.items.length || 0;
 
-  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [n]);
+  useEffect(() => { setText(''); setDlg(null); }, [key]);
+  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [n, key]);
   useEffect(() => {
-    qc.invalidateQueries({ queryKey: ['bookings'] });
     qc.invalidateQueries({ queryKey: ['counts'] });
     qc.invalidateQueries({ queryKey: ['inbox'] });
   }, [n]);   // eslint-disable-line
+
+  const refresh = () => Promise.all(['chat', 'bookings', 'provider', 'counts', 'inbox', 'notifications'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
 
   async function send(e) {
     e.preventDefault();
     const body = text.trim();
     if (!body || busy) return;
     setBusy(true);
-    try { await call('chat.send', { id, body }); setText(''); await qc.invalidateQueries({ queryKey: ['chat', id] }); }
+    try { await call('chat.send', { id: data.id, body }); setText(''); await refresh(); }
     catch (err) { toast(err.message, 'error'); }
     setBusy(false);
   }
 
+  async function quote(listingId) {
+    setBusy(true);
+    try { await call('chat.send', { id: data.id, listingId }); setDlg(null); await refresh(); }
+    catch (err) { toast(err.message, 'error'); }
+    setBusy(false);
+  }
+
+  function openBook() {
+    if (!data.listings.length) return toast('This provider has no services to book yet.', 'error');
+    const lastQuote = [...data.items].reverse().find((m) => m.listingId && data.listings.some((l) => l.id === m.listingId));
+    const l = data.listings.find((x) => x.id === lastQuote?.listingId) || data.listings[0];
+    setForm({ listing: l.id, job: `${l.title}${l.priceLabel ? ` - ${l.priceLabel}` : ''}`.slice(0, 100) });
+    setDlg('book');
+  }
+
   async function book() {
-    const t = job.trim();
+    const t = form.job.trim();
+    if (!form.listing) return toast('Choose a service.', 'error');
     if (t.length < 10 || t.length > 100) return toast('Describe the job in 10–100 characters.', 'error');
     setBusy(true);
     try {
-      await call('bookings.create', { providerId: data.providerId, listingId: data.listingId, message: t });
+      await call('bookings.create', { providerId: data.providerId, listingId: form.listing, message: t });
       toast('Booking sent. Track it under Bookings.');
-      setBooking(false); setJob('');
-      await Promise.all(['chat', 'bookings', 'provider', 'counts', 'inbox'].map((k) => qc.invalidateQueries({ queryKey: [k] })));
+      setDlg(null); await refresh();
     } catch (err) { toast(err.message, 'error'); }
     setBusy(false);
   }
 
-  if (error) return <p className="muted">{error.message}</p>;
-  if (!data) return <div className="skeleton" style={{ height: 180 }} />;
-  const inquiry = data.status === 'inquiry';
+  async function remove() {
+    setBusy(true);
+    try { await call('chat.clear', { id: data.id }); toast('Chat deleted.'); setDlg(null); await refresh(); onClose(); }
+    catch (err) { toast(err.message, 'error'); }
+    setBusy(false);
+  }
+
+  const name = data?.withName || b?.with?.name || '';
+  const head = (
+    <div className="chathead">
+      <div><h2>Message</h2><p className="small muted">{name}</p></div>
+      {data && <Menu items={[
+        data.isCustomer && { icon: ClipboardList, label: 'Book this provider', onClick: openBook },
+        { icon: FileText, label: 'Quote service', onClick: () => setDlg('quote') },
+        { icon: Trash2, label: 'Delete chat', danger: true, onClick: () => setDlg('delete') },
+      ]} />}
+    </div>
+  );
+
   return (
     <>
-      {inquiry && <p className="small muted">This is a conversation only. Nothing is booked yet.</p>}
-      <div className="chat" ref={box}>
-        {!data.items.length && <p className="muted small chat__empty">No messages yet. Say hello and agree on the job details.</p>}
-        {data.items.map((m) => (
-          <div key={m.id} className={`bubble${m.mine ? ' bubble--mine' : ''}`}>
-            <span>{m.body}</span>
-            <small>{ago(m.createdAt)}</small>
-          </div>
-        ))}
-      </div>
-      {inquiry && data.isUser && (
-        <div className="info-box">
-          <b>Agreed on the details?</b>
-          {!booking ? (
-            <div style={{ marginTop: 8 }}><Button size="sm" onClick={() => setBooking(true)}>Book this provider</Button></div>
-          ) : (
-            <div className="stack" style={{ marginTop: 8 }}>
-              <textarea className="input input--area" maxLength={100} placeholder="e.g. Aircon cleaning, 1 unit 1.5HP, agreed ₱500, Quezon City" value={job} onChange={(e) => setJob(e.target.value)} />
-              <span className="small muted">10–100 characters. The provider gets this as your booking request.</span>
-              <div className="cluster"><Button size="sm" loading={busy} onClick={book}>Send booking</Button><Button size="sm" variant="quiet" onClick={() => setBooking(false)}>Not yet</Button></div>
+      <Dialog open={!!b} onClose={onClose} head={head} label="Message">
+        {b && (error ? <p className="muted">{error.message}</p> : !data ? <div className="skeleton" style={{ height: 180 }} /> : (
+          <>
+            <div className="chat" ref={box}>
+              {!data.items.length && <p className="muted small chat__empty">No messages yet. Ask anything about the service.</p>}
+              {data.items.map((m) => (
+                <div key={m.id} className={`bubble${m.mine ? ' bubble--mine' : ''}`}>
+                  {m.listingTitle && <span className="bubble__tag"><b>{m.listingTitle}</b>{m.listingPrice && <span>{m.listingPrice}</span>}</span>}
+                  <span>{m.body}</span>
+                  <small>{ago(m.createdAt)}</small>
+                </div>
+              ))}
             </div>
-          )}
-        </div>
-      )}
-      {data.canSend ? (
-        <form className="chat__form" onSubmit={send}>
-          <input className="input" maxLength={500} placeholder="Type a message…" value={text} onChange={(e) => setText(e.target.value)} />
-          <Button type="submit" loading={busy} disabled={!text.trim()} aria-label="Send"><Send size={16} aria-hidden="true" /></Button>
-        </form>
-      ) : <p className="small muted">This booking is closed, so you can only read the messages.</p>}
-    </>
-  );
-}
+            <form className="chat__form" onSubmit={send}>
+              <input className="input" maxLength={500} placeholder="Type a message…" value={text} onChange={(e) => setText(e.target.value)} />
+              <Button type="submit" loading={busy && dlg === null} disabled={!text.trim()} aria-label="Send"><Send size={16} aria-hidden="true" /></Button>
+            </form>
+          </>
+        ))}
+      </Dialog>
 
-export default function ChatDialog({ b, onClose }) {
-  return (
-    <Dialog open={!!b} onClose={onClose} title={`Chat with ${b?.with.name || ''}`}>
-      {b && <Thread id={b.id} />}
-    </Dialog>
+      <Dialog open={dlg === 'quote'} onClose={() => setDlg(null)} title="Quote service">
+        <p className="muted small">Pick a service. Its title, price and details are sent in the chat.</p>
+        {data?.listings.length ? (
+          <ul className="sub-list">
+            {data.listings.map((l) => (
+              <li key={l.id}><button type="button" className="sub-card" disabled={busy} onClick={() => quote(l.id)}>
+                <span><b>{l.title}</b>{l.priceLabel && <><br /><small className="muted">{l.priceLabel}</small></>}</span><ChevronRight size={16} aria-hidden="true" />
+              </button></li>
+            ))}
+          </ul>
+        ) : <p className="muted small">No services listed yet.</p>}
+        <div className="dlg__actions"><Button variant="quiet" onClick={() => setDlg(null)}>Cancel</Button></div>
+      </Dialog>
+
+      <Dialog open={dlg === 'book'} onClose={() => setDlg(null)} title={`Book ${name}`}>
+        <p className="muted small">Describe the job you agreed on. The provider receives this as your booking request.</p>
+        <Field as="select" label="Service" value={form.listing} onChange={(e) => setForm({ ...form, listing: e.target.value })}>
+          <option value="">Select…</option>{(data?.listings || []).map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}
+        </Field>
+        <Field as="textarea" label="Job description" maxLength={100} hint="Up to 100 characters." value={form.job} onChange={(e) => setForm({ ...form, job: e.target.value })} />
+        <div className="dlg__actions"><Button loading={busy} onClick={book}>Send booking</Button><Button variant="quiet" onClick={() => setDlg(null)}>Cancel</Button></div>
+      </Dialog>
+
+      <Confirm open={dlg === 'delete'} title="Delete this chat?" confirmLabel="Delete" danger busy={busy} onClose={() => setDlg(null)} onConfirm={remove}>
+        The messages are removed from your Messages. The other person keeps their copy. You can still chat again any time.
+      </Confirm>
+    </>
   );
 }

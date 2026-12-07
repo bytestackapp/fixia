@@ -470,3 +470,11 @@ img, svg, video, canvas { max-width: 100%; }
 .bubble--mine small { color: rgba(255, 255, 255, .75); }
 .chat__form { display: flex; gap: 8px; }
 .chat__form .input { flex: 1; min-width: 0; }
+
+/* chat header with menu, and quoted service inside a message */
+.chathead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.chathead p { margin-top: 2px; }
+.bubble__tag { display: grid; gap: 1px; padding: 8px 10px; margin-bottom: 2px; border-radius: 10px; background: var(--brand-light); color: var(--text); font-size: .8rem; }
+.bubble__tag span { color: var(--brand-dark); font-weight: 700; }
+.bubble--mine .bubble__tag { background: rgba(255, 255, 255, .2); color: #fff; }
+.bubble--mine .bubble__tag span { color: #fff; }

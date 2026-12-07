@@ -82,7 +82,7 @@ export default function Provider() {
       {!isOwn && user.role === 'regular' && (
         <div className="contact-bar">
           <Button onClick={() => setDlg('book')} disabled={!listings.length || !!data.booking}>{data.booking ? 'Booking in progress' : 'Book this provider'}</Button>
-          <Button variant="secondary" disabled={!listings.length && !data.chat} onClick={() => (data.chat ? setChat({ id: data.chat, with: { name: p.name } }) : setDlg('msg'))}><MessageCircle size={16} aria-hidden="true" /> Message</Button>
+          <Button variant="secondary" onClick={() => setChat({ providerId: id, with: { name: p.name } })}><MessageCircle size={16} aria-hidden="true" /> Message</Button>
         </div>
       )}
 

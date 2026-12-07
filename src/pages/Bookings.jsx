@@ -48,7 +48,7 @@ export default function Bookings() {
             const [text, kind] = LABEL[b.status] || [b.status, 'neutral'];
             const open = ['pending', 'active'].includes(b.status);
             const items = [
-              ['pending', 'active', 'done'].includes(b.status) && { icon: MessageCircle, label: 'Message', badge: b.chatUnread, onClick: () => setChat(b) },
+              { icon: MessageCircle, label: 'Message', onClick: () => setChat({ bookingId: b.id, with: b.with }) },
               b.with.phone && { icon: Phone, label: 'Contact', onClick: () => setContact(b) },
               isPro && b.status === 'pending' && { icon: Check, label: 'Accept', muted: full, onClick: () => (full ? toast(LIMIT_MSG, 'error') : accept.mutate({ id: b.id })) },
               isPro && b.status === 'active' && { icon: Check, label: 'Job done', onClick: () => setAsk({ kind: 'done', b }) },
