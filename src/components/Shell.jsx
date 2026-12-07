@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Link, Outlet, useNavigate, useLocation as useRoute } from 'react-router-dom';
-import { House, Bookmark, LayoutGrid, ClipboardList, User, Bell, Search, LogOut, ShieldCheck } from 'lucide-react';
+import { House, Bookmark, LayoutGrid, ClipboardList, User, Bell, Search, LogOut, ShieldCheck, MessageCircle } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { useCounts } from '../lib/queries.js';
 import { enablePush } from '../lib/push.js';
@@ -22,7 +22,8 @@ const ITEMS = [
 
 export default function Shell() {
   const { user, logout } = useAuth();
-  const unread = useCounts().data?.unread || 0;
+  const counts = useCounts().data;
+  const unread = counts?.unread || 0, chat = counts?.chat || 0;
   const isPro = user.role === 'provider';
   const go = useNavigate();
   const { pathname } = useRoute();
@@ -52,6 +53,10 @@ export default function Shell() {
           </form>
         )}
         {user.role === 'admin' && <button type="button" className="topbar__btn" onClick={backToAdmin} aria-label="Back to admin console" title="Back to admin console"><ShieldCheck size={18} aria-hidden="true" /></button>}
+        <Link to="/inbox" className="topbar__btn" aria-label={chat ? `Messages, ${chat} new` : 'Messages'} title="Messages">
+          <MessageCircle size={18} aria-hidden="true" />
+          {chat > 0 && <b className="nav__badge">{chat > 9 ? '9+' : chat}</b>}
+        </Link>
         <Link to="/notifications" className="topbar__btn" aria-label={unread ? `Updates, ${unread} new` : 'Updates'} title="Updates">
           <Bell size={18} aria-hidden="true" />
           {unread > 0 && <b className="nav__badge">{unread > 9 ? '9+' : unread}</b>}

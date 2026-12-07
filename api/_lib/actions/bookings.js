@@ -12,7 +12,7 @@ const mine = (user, inq) => { if (user.role !== 'admin' && user.id !== inq.regul
 const patch = (id, body) => sb(`inquiries?id=eq.${q(id)}`, { method: 'PATCH', prefer: 'return=minimal', body });
 
 export async function list(user) {
-  const shape = (r, who) => ({ id: r.id, status: r.status, message: r.user_message || '', service: r.listing_title || '', updatedAt: r.updated_at, unread: user.role === 'provider' ? !!r.provider_has_unread : !!r.user_has_unread, rating: r.rating_stars ? { stars: r.rating_stars, comment: r.rating_comment || '' } : null, with: who });
+  const shape = (r, who) => ({ id: r.id, status: r.status, message: r.user_message || '', service: r.listing_title || '', updatedAt: r.updated_at, unread: user.role === 'provider' ? !!r.provider_has_unread : !!r.user_has_unread, chatUnread: user.role === 'provider' ? !!r.provider_chat_unread : !!r.user_chat_unread, rating: r.rating_stars ? { stars: r.rating_stars, comment: r.rating_comment || '' } : null, with: who });
   if (user.role === 'provider') {
     const prov = await providerOf(user);
     if (!prov) return { items: [] };
@@ -125,10 +125,15 @@ const scope = async (user) => {
   if (user.role === 'provider') { const p = await providerOf(user); return p ? `provider_id=eq.${q(p.id)}` : null; }
   return `regular_user_id=eq.${q(user.id)}`;
 };
+const chatFlag = (u) => (u.role === 'provider' ? 'provider_chat_unread' : 'user_chat_unread');
 export async function counts(user) {
   const s = await scope(user);
-  if (!s) return { unread: 0 };
-  return { unread: ((await sb(`inquiries?${s}&${flag(user)}=eq.true&select=id`)) || []).length };
+  if (!s) return { unread: 0, chat: 0 };
+  const [a, b] = await Promise.all([
+    sb(`inquiries?${s}&${flag(user)}=eq.true&select=id`),
+    sb(`inquiries?${s}&${chatFlag(user)}=eq.true&select=id`),
+  ]);
+  return { unread: (a || []).length, chat: (b || []).length };
 }
 export async function notifications(user) {
   const s = await scope(user); if (!s) return { items: [] };
@@ -145,3 +150,58 @@ export async function clearRead(user) {
   const dis = user.role === 'provider' ? 'provider_notif_dismissed' : 'user_notif_dismissed';
   await sb(`inquiries?${s}&${flag(user)}=eq.false&status=in.(completed,cancelled,disputed)`, { method: 'PATCH', prefer: 'return=minimal', body: { [dis]: true } });
 }
+
+/* ── in-app chat for a booking ── */
+const CHAT_OPEN = ['pending', 'active', 'done'];
+async function chatSide(user, inq) {
+  if (user.id === inq.regular_user_id) return { side: 'user', otherUserId: (await sb(`providers?id=eq.${q(inq.provider_id)}&select=user_id&limit=1`))?.[0]?.user_id };
+  const p = user.role === 'provider' ? await providerOf(user) : null;
+  if (p && p.id === inq.provider_id) return { side: 'provider', otherUserId: inq.regular_user_id };
+  throw httpError(403, 'This is not your booking.');
+}
+export async function chatList(user, { id }) {
+  const inq = await inquiry(id);
+  const { side } = await chatSide(user, inq);
+  const rows = (await sb(`booking_messages?inquiry_id=eq.${q(id)}&order=created_at.asc&limit=300&select=id,sender_id,body,created_at`)) || [];
+  const mineFlag = side === 'provider' ? 'provider_chat_unread' : 'user_chat_unread';
+  if (inq[mineFlag]) await patch(id, { [mineFlag]: false });
+  return { canSend: CHAT_OPEN.includes(inq.status), items: rows.map((m) => ({ id: m.id, mine: m.sender_id === user.id, body: m.body, createdAt: m.created_at })) };
+}
+export async function chatSend(user, { id, body }) {
+  const inq = await inquiry(id);
+  const { side, otherUserId } = await chatSide(user, inq);
+  if (!CHAT_OPEN.includes(inq.status)) throw httpError(409, 'This booking is closed, so messages can no longer be sent.');
+  const text = String(body || '').trim();
+  if (!text || text.length > 500) throw httpError(400, 'Write a message of 1–500 characters.');
+  const last = (await sb(`booking_messages?inquiry_id=eq.${q(id)}&sender_id=eq.${q(user.id)}&order=created_at.desc&limit=1&select=created_at`))?.[0];
+  if (last && Date.now() - new Date(last.created_at) < 1000) throw httpError(429, 'Please slow down.');
+  await sb('booking_messages', { method: 'POST', prefer: 'return=minimal', body: { inquiry_id: id, sender_id: user.id, body: text } });
+  await patch(id, { [side === 'provider' ? 'user_chat_unread' : 'provider_chat_unread']: true });
+  pushTo(otherUserId, { title: 'New message', body: text.slice(0, 80), url: '/bookings' });
+  return { ok: true };
+}
+
+export async function chatInbox(user) {
+  const s = await scope(user);
+  if (!s) return { items: [] };
+  const rows = (await sb(`inquiries?${s}&order=updated_at.desc&limit=100&select=id,provider_id,regular_user_id,${chatFlag(user)}`)) || [];
+  if (!rows.length) return { items: [] };
+  const msgs = (await sb(`booking_messages?inquiry_id=in.(${rows.map((r) => q(r.id)).join(',')})&order=created_at.desc&limit=500&select=inquiry_id,sender_id,body,created_at`)) || [];
+  const last = {};
+  msgs.forEach((m) => { last[m.inquiry_id] ||= m; });
+  const list = rows.filter((r) => last[r.id]);
+  const isPro = user.role === 'provider';
+  const who = {};
+  if (list.length && isPro) {
+    const us = (await sb(`users?id=in.(${[...new Set(list.map((r) => q(r.regular_user_id)))].join(',')})&select=id,first_name,last_name,avatar_url`)) || [];
+    us.forEach((u) => { who[u.id] = { name: `${u.first_name} ${u.last_name}`, avatarUrl: u.avatar_url }; });
+  } else if (list.length) {
+    const ps = (await sb(`providers?id=in.(${[...new Set(list.map((r) => q(r.provider_id)))].join(',')})&select=id,biz_name,avatar_url`)) || [];
+    ps.forEach((p) => { who[p.id] = { name: p.biz_name, avatarUrl: p.avatar_url }; });
+  }
+  return { items: list.map((r) => {
+    const w = who[isPro ? r.regular_user_id : r.provider_id] || {}, m = last[r.id];
+    return { id: r.id, name: w.name || 'User', avatarUrl: w.avatarUrl || null, preview: m.body.slice(0, 80), mine: m.sender_id === user.id, at: m.created_at, unread: !!r[chatFlag(user)] };
+  }) };
+}
+

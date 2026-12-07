@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Star, Phone, MessageSquare, Check, TriangleAlert, X } from 'lucide-react';
+import { Star, Phone, MessageSquare, MessageCircle, Check, TriangleAlert, X } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { useBookings, useCounts, useAct } from '../lib/queries.js';
 import { bumpAd } from '../lib/ads.jsx';
 import { toast } from '../lib/toast.jsx';
 import Avatar from '../components/Avatar.jsx';
+import ChatDialog from '../components/ChatDialog.jsx';
 import Button from '../components/ui/Button.jsx';
 import Dialog, { Confirm } from '../components/ui/Dialog.jsx';
 import { Tabs, Status, StarPicker } from '../components/ui/Kit.jsx';
@@ -20,7 +21,7 @@ export default function Bookings() {
   const { user } = useAuth(); const isPro = user.role === 'provider';
   const { data, error, isLoading, refetch } = useBookings();
   const counts = useCounts().data?.unread || 0;
-  const [tab, setTab] = useState('all'), [ask, setAsk] = useState(null), [rate, setRate] = useState(null), [contact, setContact] = useState(null);
+  const [tab, setTab] = useState('all'), [ask, setAsk] = useState(null), [rate, setRate] = useState(null), [contact, setContact] = useState(null), [chat, setChat] = useState(null);
   const full = isPro && data?.limit < 999 && data?.active >= data?.limit;
   const base = { invalidate: ['bookings', 'counts', 'notifications'], onSuccess: () => { setAsk(null); setRate(null); } };
   const cancel = useAct(isPro ? 'bookings.providerCancel' : 'bookings.cancel', { ...base, ok: isPro ? 'Booking closed.' : 'Booking cancelled.' });
@@ -47,6 +48,7 @@ export default function Bookings() {
             const [text, kind] = LABEL[b.status] || [b.status, 'neutral'];
             const open = ['pending', 'active'].includes(b.status);
             const items = [
+              ['pending', 'active', 'done'].includes(b.status) && { icon: MessageCircle, label: 'Message', badge: b.chatUnread, onClick: () => setChat(b) },
               b.with.phone && { icon: Phone, label: 'Contact', onClick: () => setContact(b) },
               isPro && b.status === 'pending' && { icon: Check, label: 'Accept', muted: full, onClick: () => (full ? toast(LIMIT_MSG, 'error') : accept.mutate({ id: b.id })) },
               isPro && b.status === 'active' && { icon: Check, label: 'Job done', onClick: () => setAsk({ kind: 'done', b }) },
@@ -70,12 +72,14 @@ export default function Bookings() {
                   </div>
                 </div>
                 <p className="booking__note">{short(b.message || 'No job details.')}</p>
-                <div className="booking__foot">{items.filter(Boolean).map(({ icon: Icon, label, onClick, danger, muted }) => <Button key={label} size="sm" variant={danger ? 'danger' : 'secondary'} aria-disabled={muted || undefined} style={muted ? { opacity: 0.55 } : undefined} onClick={onClick}><Icon size={14} aria-hidden="true" />{label}</Button>)}</div>
+                <div className="booking__foot">{items.filter(Boolean).map(({ icon: Icon, label, onClick, danger, muted, badge }) => <Button key={label} size="sm" variant={danger ? 'danger' : 'secondary'} aria-disabled={muted || undefined} style={muted ? { opacity: 0.55 } : undefined} onClick={onClick}><Icon size={14} aria-hidden="true" />{label}{badge && <span className="dot" style={{ marginTop: 0 }} aria-label="New messages" />}</Button>)}</div>
               </li>
             );
           })}
         </ul>
       )}
+
+      <ChatDialog b={chat} onClose={() => setChat(null)} />
 
       <Dialog open={!!contact} onClose={() => setContact(null)} title="Contact">
         {contact && (

@@ -12,6 +12,7 @@ import Saved from './pages/Saved.jsx';
 import Provider from './pages/Provider.jsx';
 import Bookings from './pages/Bookings.jsx';
 import Notifications from './pages/Notifications.jsx';
+import Inbox from './pages/Inbox.jsx';
 import Profile from './pages/Profile.jsx';
 import Checkout from './pages/Checkout.jsx';
 import PaymentReturn from './pages/PaymentReturn.jsx';
@@ -64,6 +65,7 @@ export default function App() {
         <Route path="p/:id" element={<Provider />} />
         <Route path="bookings" element={<Bookings />} />
         <Route path="notifications" element={<Notifications />} />
+        <Route path="inbox" element={<Inbox />} />
         <Route path="profile" element={<Profile />} />
         <Route path="checkout/:id" element={<Checkout />} />
         <Route path="payment/return" element={<PaymentReturn />} />

@@ -460,3 +460,13 @@ img, svg, video, canvas { max-width: 100%; }
 .fcard__name { color: var(--navy); }
 .fcard__service { color: var(--brand); font-weight: 600; }
 .fcard__loc { color: var(--text-3); }
+
+/* ── booking chat ── */
+.chat { display: flex; flex-direction: column; gap: 8px; height: min(50dvh, 420px); overflow-y: auto; padding: 12px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r-md); }
+.chat__empty { margin: auto; text-align: center; }
+.bubble { display: grid; gap: 2px; max-width: 80%; align-self: flex-start; padding: 8px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 14px 14px 14px 4px; font-size: .88rem; line-height: 1.4; overflow-wrap: anywhere; white-space: pre-wrap; }
+.bubble small { font-size: .62rem; color: var(--text-3); }
+.bubble--mine { align-self: flex-end; background: var(--brand); border-color: var(--brand); color: #fff; border-radius: 14px 14px 4px 14px; }
+.bubble--mine small { color: rgba(255, 255, 255, .75); }
+.chat__form { display: flex; gap: 8px; }
+.chat__form .input { flex: 1; min-width: 0; }
