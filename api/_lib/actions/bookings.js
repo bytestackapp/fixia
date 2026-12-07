@@ -11,18 +11,19 @@ const inquiry = async (id) => { const r = (await sb(`inquiries?id=eq.${q(id)}&li
 const mine = (user, inq) => { if (user.role !== 'admin' && user.id !== inq.regular_user_id) throw httpError(403, 'This is not your booking.'); };
 const patch = (id, body) => sb(`inquiries?id=eq.${q(id)}`, { method: 'PATCH', prefer: 'return=minimal', body });
 
+// status "inquiry" = a chat only (customer asking questions). It is NOT a booking.
 export async function list(user) {
   const shape = (r, who) => ({ id: r.id, status: r.status, message: r.user_message || '', service: r.listing_title || '', updatedAt: r.updated_at, unread: user.role === 'provider' ? !!r.provider_has_unread : !!r.user_has_unread, chatUnread: user.role === 'provider' ? !!r.provider_chat_unread : !!r.user_chat_unread, rating: r.rating_stars ? { stars: r.rating_stars, comment: r.rating_comment || '' } : null, with: who });
   if (user.role === 'provider') {
     const prov = await providerOf(user);
     if (!prov) return { items: [] };
-    const rows = (await sb(`inquiries?provider_id=eq.${q(prov.id)}&order=updated_at.desc&limit=200`)) || [];
+    const rows = (await sb(`inquiries?provider_id=eq.${q(prov.id)}&status=neq.inquiry&order=updated_at.desc&limit=200`)) || [];
     const ids = [...new Set(rows.map((r) => r.regular_user_id))];
     const us = ids.length ? (await sb(`users?id=in.(${ids.map(q).join(',')})&select=id,first_name,last_name,phone`)) || [] : [];
     const pkg = await getPackage(prov.package_id);
     return { limit: pkg?.booking_limit ?? 5, active: rows.filter((r) => r.status === 'active').length, items: rows.map((r) => { const c = us.find((u) => u.id === r.regular_user_id); return shape(r, { name: c ? `${c.first_name} ${c.last_name}` : 'Customer', phone: ['pending', 'active'].includes(r.status) ? c?.phone : null }); }) };
   }
-  const rows = (await sb(`inquiries?regular_user_id=eq.${q(user.id)}&order=updated_at.desc&limit=200`)) || [];
+  const rows = (await sb(`inquiries?regular_user_id=eq.${q(user.id)}&status=neq.inquiry&order=updated_at.desc&limit=200`)) || [];
   const pids = [...new Set(rows.map((r) => r.provider_id))];
   const provs = pids.length ? (await sb(`providers?id=in.(${pids.map(q).join(',')})&select=id,biz_name,city_name,province_name,user_id,avatar_url`)) || [] : [];
   const us = provs.length ? (await sb(`users?id=in.(${provs.map((p) => q(p.user_id)).join(',')})&select=id,phone`)) || [] : [];
@@ -32,16 +33,39 @@ export async function list(user) {
 export async function create(user, { providerId, listingId, message, asChat }, req) {
   if (user.role !== 'regular') throw httpError(403, 'Only customer accounts can book.');
   const text = String(message || '').trim();
-  if (text.length < 10 || text.length > 100) throw httpError(400, 'Write 10–100 characters.');
+  if (asChat) { if (text.length < 1 || text.length > 500) throw httpError(400, 'Write a message of 1–500 characters.'); }
+  else if (text.length < 10 || text.length > 100) throw httpError(400, 'Write 10–100 characters.');
   const prov = (await sb(`providers?id=eq.${q(providerId)}&status=eq.approved&select=id,user_id&limit=1`))?.[0];
   if (!prov) throw httpError(404, 'This provider is not available.');
   const listing = (await sb(`listings?id=eq.${q(listingId)}&provider_id=eq.${q(providerId)}&is_active=eq.true&select=id,title&limit=1`))?.[0];
   if (!listing) throw httpError(400, 'Please choose one of the provider\'s services.');
-  const dupe = await sb(`inquiries?regular_user_id=eq.${q(user.id)}&provider_id=eq.${q(providerId)}&status=in.(pending,active,done)&select=id&limit=1`);
-  if (dupe?.length) throw httpError(409, 'You already have an open booking with this provider.');
-  const row = (await sb('inquiries', { method: 'POST', prefer: 'return=representation', body: { regular_user_id: user.id, provider_id: providerId, user_message: text, status: 'pending', listing_id: listing.id, listing_title: listing.title, user_has_unread: false, provider_has_unread: true, provider_chat_unread: !!asChat, user_ip: clientIp(req) } }))?.[0];
-  if (asChat && row) await sb('booking_messages', { method: 'POST', prefer: 'return=minimal', body: { inquiry_id: row.id, sender_id: user.id, body: text } });
-  pushTo(prov.user_id, { title: asChat ? 'New message' : 'New booking request', body: asChat ? text.slice(0, 80) : listing.title, url: '/bookings' });
+  const open = (await sb(`inquiries?regular_user_id=eq.${q(user.id)}&provider_id=eq.${q(providerId)}&status=in.(inquiry,pending,active,done)&order=created_at.desc&limit=1`))?.[0];
+
+  // ── just a question: start (or continue) a chat, no booking ──
+  if (asChat) {
+    if (open) {
+      await sb('booking_messages', { method: 'POST', prefer: 'return=minimal', body: { inquiry_id: open.id, sender_id: user.id, body: text } });
+      await patch(open.id, { provider_chat_unread: true });
+      pushTo(prov.user_id, { title: 'New message', body: text.slice(0, 80), url: '/inbox' });
+      return { id: open.id };
+    }
+    const row = (await sb('inquiries', { method: 'POST', prefer: 'return=representation', body: { regular_user_id: user.id, provider_id: providerId, user_message: text, status: 'inquiry', listing_id: listing.id, listing_title: listing.title, user_has_unread: false, provider_has_unread: false, provider_chat_unread: true, user_ip: clientIp(req) } }))?.[0];
+    if (row) await sb('booking_messages', { method: 'POST', prefer: 'return=minimal', body: { inquiry_id: row.id, sender_id: user.id, body: text } });
+    pushTo(prov.user_id, { title: 'New message', body: text.slice(0, 80), url: '/inbox' });
+    return { id: row?.id };
+  }
+
+  // ── real booking ──
+  if (open && open.status !== 'inquiry') throw httpError(409, 'You already have an open booking with this provider.');
+  if (open) {
+    // the customer agreed in the chat: turn the inquiry into a booking request
+    await patch(open.id, { status: 'pending', user_message: text, listing_id: listing.id, listing_title: listing.title, user_has_unread: false, provider_has_unread: true, provider_chat_unread: true, updated_at: new Date().toISOString() });
+    await sb('booking_messages', { method: 'POST', prefer: 'return=minimal', body: { inquiry_id: open.id, sender_id: user.id, body: `Booking request: ${text}` } });
+    pushTo(prov.user_id, { title: 'New booking request', body: listing.title, url: '/bookings' });
+    return { id: open.id };
+  }
+  const row = (await sb('inquiries', { method: 'POST', prefer: 'return=representation', body: { regular_user_id: user.id, provider_id: providerId, user_message: text, status: 'pending', listing_id: listing.id, listing_title: listing.title, user_has_unread: false, provider_has_unread: true, provider_chat_unread: false, user_ip: clientIp(req) } }))?.[0];
+  pushTo(prov.user_id, { title: 'New booking request', body: listing.title, url: '/bookings' });
   return { id: row?.id };
 }
 
@@ -121,7 +145,7 @@ export async function complete(user, { id, stars, comment, anonymous }, req) {
   }
 }
 
-/* ── notifications are derived from bookings ── */
+/* ── notifications are derived from bookings (inquiries are not included) ── */
 const flag = (u) => (u.role === 'provider' ? 'provider_has_unread' : 'user_has_unread');
 const scope = async (user) => {
   if (user.role === 'provider') { const p = await providerOf(user); return p ? `provider_id=eq.${q(p.id)}` : null; }
@@ -132,7 +156,7 @@ export async function counts(user) {
   const s = await scope(user);
   if (!s) return { unread: 0, chat: 0 };
   const [a, b] = await Promise.all([
-    sb(`inquiries?${s}&${flag(user)}=eq.true&select=id`),
+    sb(`inquiries?${s}&status=neq.inquiry&${flag(user)}=eq.true&select=id`),
     sb(`inquiries?${s}&${chatFlag(user)}=eq.true&select=id`),
   ]);
   return { unread: (a || []).length, chat: (b || []).length };
@@ -140,7 +164,7 @@ export async function counts(user) {
 export async function notifications(user) {
   const s = await scope(user); if (!s) return { items: [] };
   const dis = user.role === 'provider' ? 'provider_notif_dismissed' : 'user_notif_dismissed';
-  const rows = (await sb(`inquiries?${s}&${dis}=not.is.true&order=updated_at.desc&limit=100&select=id,status,updated_at,${flag(user)}`)) || [];
+  const rows = (await sb(`inquiries?${s}&status=neq.inquiry&${dis}=not.is.true&order=updated_at.desc&limit=100&select=id,status,updated_at,${flag(user)}`)) || [];
   return { items: rows.map((r) => ({ id: r.id, status: r.status, updatedAt: r.updated_at, unread: !!r[flag(user)] })) };
 }
 export async function markRead(user, { id }) {
@@ -153,8 +177,8 @@ export async function clearRead(user) {
   await sb(`inquiries?${s}&${flag(user)}=eq.false&status=in.(completed,cancelled,disputed)`, { method: 'PATCH', prefer: 'return=minimal', body: { [dis]: true } });
 }
 
-/* ── in-app chat for a booking ── */
-const CHAT_OPEN = ['pending', 'active', 'done'];
+/* ── in-app chat (works for inquiries and bookings) ── */
+const CHAT_OPEN = ['inquiry', 'pending', 'active', 'done'];
 async function chatSide(user, inq) {
   if (user.id === inq.regular_user_id) return { side: 'user', otherUserId: (await sb(`providers?id=eq.${q(inq.provider_id)}&select=user_id&limit=1`))?.[0]?.user_id };
   const p = user.role === 'provider' ? await providerOf(user) : null;
@@ -167,7 +191,7 @@ export async function chatList(user, { id }) {
   const rows = (await sb(`booking_messages?inquiry_id=eq.${q(id)}&order=created_at.asc&limit=300&select=id,sender_id,body,created_at`)) || [];
   const mineFlag = side === 'provider' ? 'provider_chat_unread' : 'user_chat_unread';
   if (inq[mineFlag]) await patch(id, { [mineFlag]: false });
-  return { canSend: CHAT_OPEN.includes(inq.status), items: rows.map((m) => ({ id: m.id, mine: m.sender_id === user.id, body: m.body, createdAt: m.created_at })) };
+  return { canSend: CHAT_OPEN.includes(inq.status), status: inq.status, isUser: side === 'user', providerId: inq.provider_id, listingId: inq.listing_id || null, items: rows.map((m) => ({ id: m.id, mine: m.sender_id === user.id, body: m.body, createdAt: m.created_at })) };
 }
 export async function chatSend(user, { id, body }) {
   const inq = await inquiry(id);
@@ -179,14 +203,14 @@ export async function chatSend(user, { id, body }) {
   if (last && Date.now() - new Date(last.created_at) < 1000) throw httpError(429, 'Please slow down.');
   await sb('booking_messages', { method: 'POST', prefer: 'return=minimal', body: { inquiry_id: id, sender_id: user.id, body: text } });
   await patch(id, { [side === 'provider' ? 'user_chat_unread' : 'provider_chat_unread']: true });
-  pushTo(otherUserId, { title: 'New message', body: text.slice(0, 80), url: '/bookings' });
+  pushTo(otherUserId, { title: 'New message', body: text.slice(0, 80), url: '/inbox' });
   return { ok: true };
 }
 
 export async function chatInbox(user) {
   const s = await scope(user);
   if (!s) return { items: [] };
-  const rows = (await sb(`inquiries?${s}&order=updated_at.desc&limit=100&select=id,provider_id,regular_user_id,${chatFlag(user)}`)) || [];
+  const rows = (await sb(`inquiries?${s}&order=updated_at.desc&limit=100&select=id,status,provider_id,regular_user_id,${chatFlag(user)}`)) || [];
   if (!rows.length) return { items: [] };
   const msgs = (await sb(`booking_messages?inquiry_id=in.(${rows.map((r) => q(r.id)).join(',')})&order=created_at.desc&limit=500&select=inquiry_id,sender_id,body,created_at`)) || [];
   const last = {};
@@ -203,7 +227,6 @@ export async function chatInbox(user) {
   }
   return { items: list.map((r) => {
     const w = who[isPro ? r.regular_user_id : r.provider_id] || {}, m = last[r.id];
-    return { id: r.id, name: w.name || 'User', avatarUrl: w.avatarUrl || null, preview: m.body.slice(0, 80), mine: m.sender_id === user.id, at: m.created_at, unread: !!r[chatFlag(user)] };
+    return { id: r.id, status: r.status, name: w.name || 'User', avatarUrl: w.avatarUrl || null, preview: m.body.slice(0, 80), mine: m.sender_id === user.id, at: m.created_at, unread: !!r[chatFlag(user)] };
   }) };
 }
-

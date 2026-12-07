@@ -82,7 +82,7 @@ export default function Provider() {
       {!isOwn && user.role === 'regular' && (
         <div className="contact-bar">
           <Button onClick={() => setDlg('book')} disabled={!listings.length || !!data.booking}>{data.booking ? 'Booking in progress' : 'Book this provider'}</Button>
-          <Button variant="secondary" disabled={!listings.length && !data.booking} onClick={() => (data.booking ? setChat({ id: data.booking, with: { name: p.name } }) : setDlg('msg'))}><MessageCircle size={16} aria-hidden="true" /> Message</Button>
+          <Button variant="secondary" disabled={!listings.length && !data.chat} onClick={() => (data.chat ? setChat({ id: data.chat, with: { name: p.name } }) : setDlg('msg'))}><MessageCircle size={16} aria-hidden="true" /> Message</Button>
         </div>
       )}
 
@@ -133,9 +133,9 @@ export default function Provider() {
         <div className="dlg__actions"><Button loading={book.isPending} onClick={() => book.mutate({ providerId: id, listingId: form.listing, message: form.text })}>Send booking</Button><Button variant="quiet" onClick={() => setDlg(null)}>Cancel</Button></div>
       </Dialog>
 	  <Dialog open={dlg === 'msg'} onClose={() => setDlg(null)} title={`Message ${p.name}`}>
-        <p className="muted small">Choose the service you are asking about and write your first message. This starts a chat with the provider.</p>
+        <p className="muted small">Ask the provider anything about their service. This is only a chat, not a booking. When you agree on the details, tap Book.</p>
         <Field as="select" label="Service" value={form.listing} onChange={(e) => setForm({ ...form, listing: e.target.value })}><option value="">Select…</option>{listings.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}</Field>
-        <Field as="textarea" label="Your message" maxLength={100} hint="10–100 characters. You can write more once the chat opens." placeholder="e.g. Hi, are you available this Saturday for aircon cleaning?" value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />
+        <Field as="textarea" label="Your message" maxLength={500} hint="Up to 500 characters." placeholder="e.g. Hi, are you available this Saturday for aircon cleaning?" value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />
         <div className="dlg__actions"><Button loading={msg.isPending} onClick={() => msg.mutate({ providerId: id, listingId: form.listing, message: form.text, asChat: true })}>Send message</Button><Button variant="quiet" onClick={() => setDlg(null)}>Cancel</Button></div>
       </Dialog>
       <ChatDialog b={chat} onClose={() => setChat(null)} />
