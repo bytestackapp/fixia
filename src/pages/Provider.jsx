@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Bookmark, Share2, Star, Flag, MessageCircle, MapPin, CalendarDays, Info, Wrench, BadgeCheck, Crown, MoreVertical } from 'lucide-react';
+import { Bookmark, Share2, Star, Flag, MessageSquare, ClipboardList, MapPin, CalendarDays, Info, Wrench, BadgeCheck, Crown, MoreVertical } from 'lucide-react';
 import { useProvider, useToggleSave, useAct } from '../lib/queries.js';
 import ChatDialog from '../components/ChatDialog.jsx';
 import { toast } from '../lib/toast.jsx';
@@ -81,8 +81,8 @@ export default function Provider() {
 
       {!isOwn && user.role === 'regular' && (
         <div className="contact-bar">
-          <Button onClick={() => setDlg('book')} disabled={!listings.length || !!data.booking}>{data.booking ? 'Booking in progress' : 'Book this provider'}</Button>
-          <Button variant="secondary" onClick={() => setChat({ providerId: id, with: { name: p.name } })}><MessageCircle size={16} aria-hidden="true" /> Message</Button>
+          <Button onClick={() => setDlg('book')} disabled={!listings.length || !!data.booking}><ClipboardList size={16} aria-hidden="true" /> {data.booking ? 'Booking in progress' : 'Book provider'}</Button>
+          <Button variant="secondary" onClick={() => setChat({ providerId: id, with: { name: p.name } })}><MessageSquare size={16} aria-hidden="true" /> Message</Button>
         </div>
       )}
 

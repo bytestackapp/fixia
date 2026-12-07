@@ -123,3 +123,21 @@ export async function announce(customerId, providerId, body) {
   await sb('conversation_messages', { method: 'POST', prefer: 'return=minimal', body: { conversation_id: conv.id, sender_id: customerId, body: String(body).slice(0, 500) } });
   await sb(`conversations?id=eq.${q(conv.id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { provider_unread: true, updated_at: new Date().toISOString() } });
 }
+
+// "Read all" and "Delete all" for the Messages page
+async function inboxScope(user) {
+  if (user.role === 'provider') { const p = await providerOf(user); return p ? `provider_id=eq.${q(p.id)}` : null; }
+  return `customer_id=eq.${q(user.id)}`;
+}
+export async function readAll(user) {
+  const s = await inboxScope(user); if (!s) return { ok: true };
+  const flag = user.role === 'provider' ? 'provider_unread' : 'customer_unread';
+  await sb(`conversations?${s}&${flag}=eq.true`, { method: 'PATCH', prefer: 'return=minimal', body: { [flag]: false } });
+  return { ok: true };
+}
+export async function clearAll(user) {
+  const s = await inboxScope(user); if (!s) return { ok: true };
+  const isPro = user.role === 'provider';
+  await sb(`conversations?${s}`, { method: 'PATCH', prefer: 'return=minimal', body: { [isPro ? 'provider_cleared_at' : 'customer_cleared_at']: new Date().toISOString(), [isPro ? 'provider_unread' : 'customer_unread']: false } });
+  return { ok: true };
+}

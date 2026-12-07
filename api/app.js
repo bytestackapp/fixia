@@ -14,7 +14,7 @@ export default route({
   'saved.list': S.list, 'saved.set': S.set,
   'bookings.list': B.list, 'bookings.create': B.create, 'bookings.cancel': B.cancel, 'bookings.dispute': B.dispute,
   'bookings.providerCancel': B.providerCancel, 'bookings.accept': B.accept, 'bookings.done': B.markDone, 'bookings.complete': B.complete,
-  'chat.list': C.list, 'chat.send': C.send, 'chat.clear': C.clear, 'chat.inbox': C.inbox,
+  'chat.list': C.list, 'chat.send': C.send, 'chat.clear': C.clear, 'chat.inbox': C.inbox, 'chat.readAll': C.readAll, 'chat.clearAll': C.clearAll,
   'notifications.list': B.notifications, 'notifications.read': B.markRead, 'notifications.clear': B.clearRead, 'counts': B.counts,
   'profile.get': A.profile, 'profile.update': A.updateProfile, 'password.change': A.changePassword, 'avatar.set': A.setAvatar, 'avatar.remove': A.removeAvatar,
   'plans.list': A.plans, 'upgrade.calc': A.upgradeCalc, 'upgrade.manual': A.upgradeManual,

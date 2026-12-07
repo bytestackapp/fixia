@@ -98,14 +98,14 @@ export default function ChatDialog({ b, onClose }) {
               {data.items.map((m) => (
                 <div key={m.id} className={`bubble${m.mine ? ' bubble--mine' : ''}`}>
                   {m.listingTitle && <span className="bubble__tag"><b>{m.listingTitle}</b>{m.listingPrice && <span>{m.listingPrice}</span>}</span>}
-                  <span>{m.body}</span>
+                  {m.body && m.body !== m.listingTitle && <span>{m.body}</span>}
                   <small>{ago(m.createdAt)}</small>
                 </div>
               ))}
             </div>
             <form className="chat__form" onSubmit={send}>
               <input className="input" maxLength={500} placeholder="Type a message…" value={text} onChange={(e) => setText(e.target.value)} />
-              <Button type="submit" loading={busy && dlg === null} disabled={!text.trim()} aria-label="Send"><Send size={16} aria-hidden="true" /></Button>
+              <Button type="submit" disabled={!text.trim() || busy} aria-label="Send">{busy && dlg === null ? <span className="spinner" aria-hidden="true" /> : <Send size={16} aria-hidden="true" />}</Button>
             </form>
           </>
         ))}
