@@ -29,18 +29,20 @@ export async function list(user) {
   return { items: rows.map((r) => { const p = provs.find((x) => x.id === r.provider_id) || {}; return shape(r, { id: p.id, name: p.biz_name || 'Provider', avatarUrl: p.avatar_url, location: [p.city_name, p.province_name].filter(Boolean).join(', '), phone: ['pending', 'active', 'done'].includes(r.status) ? us.find((u) => u.id === p.user_id)?.phone : null }); }) };
 }
 
-export async function create(user, { providerId, listingId, message }, req) {
+export async function create(user, { providerId, listingId, message, asChat }, req) {
   if (user.role !== 'regular') throw httpError(403, 'Only customer accounts can book.');
   const text = String(message || '').trim();
-  if (text.length < 10 || text.length > 100) throw httpError(400, 'Describe the job in 10–100 characters.');
+  if (text.length < 10 || text.length > 100) throw httpError(400, 'Write 10–100 characters.');
   const prov = (await sb(`providers?id=eq.${q(providerId)}&status=eq.approved&select=id,user_id&limit=1`))?.[0];
   if (!prov) throw httpError(404, 'This provider is not available.');
   const listing = (await sb(`listings?id=eq.${q(listingId)}&provider_id=eq.${q(providerId)}&is_active=eq.true&select=id,title&limit=1`))?.[0];
   if (!listing) throw httpError(400, 'Please choose one of the provider\'s services.');
   const dupe = await sb(`inquiries?regular_user_id=eq.${q(user.id)}&provider_id=eq.${q(providerId)}&status=in.(pending,active,done)&select=id&limit=1`);
   if (dupe?.length) throw httpError(409, 'You already have an open booking with this provider.');
-  await sb('inquiries', { method: 'POST', prefer: 'return=minimal', body: { regular_user_id: user.id, provider_id: providerId, user_message: text, status: 'pending', listing_id: listing.id, listing_title: listing.title, user_has_unread: false, provider_has_unread: true, user_ip: clientIp(req) } });
-  pushTo(prov.user_id, { title: 'New booking request', body: listing.title, url: '/bookings' });
+  const row = (await sb('inquiries', { method: 'POST', prefer: 'return=representation', body: { regular_user_id: user.id, provider_id: providerId, user_message: text, status: 'pending', listing_id: listing.id, listing_title: listing.title, user_has_unread: false, provider_has_unread: true, provider_chat_unread: !!asChat, user_ip: clientIp(req) } }))?.[0];
+  if (asChat && row) await sb('booking_messages', { method: 'POST', prefer: 'return=minimal', body: { inquiry_id: row.id, sender_id: user.id, body: text } });
+  pushTo(prov.user_id, { title: asChat ? 'New message' : 'New booking request', body: asChat ? text.slice(0, 80) : listing.title, url: '/bookings' });
+  return { id: row?.id };
 }
 
 async function toProvider(inq, title) { const p = (await sb(`providers?id=eq.${q(inq.provider_id)}&select=user_id&limit=1`))?.[0]; pushTo(p?.user_id, { title, url: '/bookings' }); }

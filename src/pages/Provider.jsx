@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Bookmark, Share2, Star, Flag, Phone, MessageSquare, MapPin, CalendarDays, Info, Wrench, BadgeCheck, Crown, MoreVertical } from 'lucide-react';
+import { Bookmark, Share2, Star, Flag, MessageCircle, MapPin, CalendarDays, Info, Wrench, BadgeCheck, Crown, MoreVertical } from 'lucide-react';
 import { useProvider, useToggleSave, useAct } from '../lib/queries.js';
-import { call } from '../lib/api.js';
+import ChatDialog from '../components/ChatDialog.jsx';
 import { toast } from '../lib/toast.jsx';
 import { catLabel } from '../lib/categories.js';
 import { useAuth } from '../lib/auth.jsx';
@@ -21,12 +21,13 @@ export default function Provider() {
   const { user } = useAuth();
   const { data, error, isLoading, refetch } = useProvider(id);
   const save = useToggleSave(id);
-  const [phone, setPhone] = useState(''), [busy, setBusy] = useState(false);
+  const [chat, setChat] = useState(null);
   const [dlg, setDlg] = useState(null), [form, setForm] = useState({ listing: '', text: '', reason: '', details: '' });
   const [menu, setMenu] = useState(false);
   useEffect(() => { if (data) bumpAd(); }, [data?.provider.id]);   // eslint-disable-line
   const refetchAll = { invalidate: ['bookings', 'counts', 'provider'] };
   const book = useAct('bookings.create', { ...refetchAll, ok: 'Booking sent. Track it under Bookings.', onSuccess: () => { setDlg(null); bumpAd(); } });
+  const msg = useAct('bookings.create', { ...refetchAll, onSuccess: (d) => { setDlg(null); setForm({ listing: '', text: '', reason: '', details: '' }); if (d?.id) setChat({ id: d.id, with: { name: data?.provider.name || '' } }); } });
   const report = useAct('report.submit', { ...refetchAll, ok: 'Report received. Our team will review it within 24–48 hours.', onSuccess: () => setDlg(null) });
 
   const goBack = () => (window.history.length > 1 ? nav(-1) : nav('/'));
@@ -37,13 +38,6 @@ export default function Provider() {
   const { provider: p, listings, reviews, saved, isOwn } = data;
   const where = [p.barangay, p.city, p.province].filter(Boolean).join(', ');
 
-  async function reveal() {
-    if (user.role === 'provider') return toast('Provider accounts cannot contact other providers.', 'info');
-    setBusy(true);
-    try { setPhone((await call('providers.contact', { id })).phone); }
-    catch (e) { toast(e.message, 'error'); }
-    setBusy(false);
-  }
   async function share() {
     const url = window.location.href;
     if (navigator.share) { try { await navigator.share({ title: p.name, url }); } catch { /* cancelled */ } return; }
@@ -85,17 +79,10 @@ export default function Provider() {
         </div>
       </header>
 
-      {!isOwn && (
+      {!isOwn && user.role === 'regular' && (
         <div className="contact-bar">
-          {user.role === 'regular' && <Button onClick={() => setDlg('book')} disabled={!listings.length}>Book this provider</Button>}
-          {phone ? (
-            <>
-              <a className="btn btn--secondary" href={`tel:${phone}`}><Phone size={16} aria-hidden="true" /> Call</a>
-              <a className="btn btn--secondary" href={`sms:${phone}`}><MessageSquare size={16} aria-hidden="true" /> SMS</a>
-            </>
-          ) : (
-            <Button variant="secondary" onClick={reveal} loading={busy}><Phone size={16} aria-hidden="true" /> {busy ? 'Getting number' : 'Contact'}</Button>
-          )}
+          <Button onClick={() => setDlg('book')} disabled={!listings.length || !!data.booking}>{data.booking ? 'Booking in progress' : 'Book this provider'}</Button>
+          <Button variant="secondary" disabled={!listings.length && !data.booking} onClick={() => (data.booking ? setChat({ id: data.booking, with: { name: p.name } }) : setDlg('msg'))}><MessageCircle size={16} aria-hidden="true" /> Message</Button>
         </div>
       )}
 
@@ -105,7 +92,6 @@ export default function Provider() {
         <div className="details">
           {where && <div className="detail-row"><span className="detail-icon"><MapPin size={14} aria-hidden="true" /></span><div><div className="detail-label">Location</div><div className="detail-val">{[p.street, where].filter(Boolean).join(', ')}</div></div></div>}
           <div className="detail-row"><span className="detail-icon"><CalendarDays size={14} aria-hidden="true" /></span><div><div className="detail-label">Member since</div><div className="detail-val">{month(p.memberSince)}</div></div></div>
-          {phone && <div className="detail-row"><span className="detail-icon"><Phone size={14} aria-hidden="true" /></span><div><div className="detail-label">Phone</div><div className="detail-val">{phone}</div></div></div>}
         </div>
       </section>
 
@@ -141,11 +127,18 @@ export default function Provider() {
       <div style={{ marginTop: 'var(--s4)' }}><Button variant="secondary" onClick={goBack}>← Back</Button></div>
 
       <Dialog open={dlg === 'book'} onClose={() => setDlg(null)} title={`Book ${p.name}`}>
-        <p className="muted small">Agree on the details with the provider first (Contact), then describe the job here so both of you have a record.</p>
+        <p className="muted small">Agree on the details with the provider first (tap Message), then describe the job here so both of you have a record.</p>
         <Field as="select" label="Service" value={form.listing} onChange={(e) => setForm({ ...form, listing: e.target.value })}><option value="">Select…</option>{listings.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}</Field>
         <Field as="textarea" label="Job description" maxLength={100} hint="Up to 100 characters." placeholder="e.g. Aircon cleaning, 1 unit 1.5HP, agreed ₱500, Quezon City" value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />
         <div className="dlg__actions"><Button loading={book.isPending} onClick={() => book.mutate({ providerId: id, listingId: form.listing, message: form.text })}>Send booking</Button><Button variant="quiet" onClick={() => setDlg(null)}>Cancel</Button></div>
       </Dialog>
+	  <Dialog open={dlg === 'msg'} onClose={() => setDlg(null)} title={`Message ${p.name}`}>
+        <p className="muted small">Choose the service you are asking about and write your first message. This starts a chat with the provider.</p>
+        <Field as="select" label="Service" value={form.listing} onChange={(e) => setForm({ ...form, listing: e.target.value })}><option value="">Select…</option>{listings.map((l) => <option key={l.id} value={l.id}>{l.title}</option>)}</Field>
+        <Field as="textarea" label="Your message" maxLength={100} hint="10–100 characters. You can write more once the chat opens." placeholder="e.g. Hi, are you available this Saturday for aircon cleaning?" value={form.text} onChange={(e) => setForm({ ...form, text: e.target.value })} />
+        <div className="dlg__actions"><Button loading={msg.isPending} onClick={() => msg.mutate({ providerId: id, listingId: form.listing, message: form.text, asChat: true })}>Send message</Button><Button variant="quiet" onClick={() => setDlg(null)}>Cancel</Button></div>
+      </Dialog>
+      <ChatDialog b={chat} onClose={() => setChat(null)} />
       <Dialog open={dlg === 'report'} onClose={() => setDlg(null)} title="Report this provider">
         <p className="muted small">Reports are reviewed by our team and your name is not shown to the provider.</p>
         <Field as="select" label="Reason" value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })}><option value="">Select…</option>{['Fake or misleading profile', 'Rude or unprofessional behavior', 'Did not show up', 'Overcharging or scam', 'Inappropriate content', 'Other'].map((r) => <option key={r}>{r}</option>)}</Field>

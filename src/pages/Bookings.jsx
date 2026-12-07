@@ -23,7 +23,7 @@ export default function Bookings() {
   const counts = useCounts().data?.unread || 0;
   const [tab, setTab] = useState('all'), [ask, setAsk] = useState(null), [rate, setRate] = useState(null), [contact, setContact] = useState(null), [chat, setChat] = useState(null);
   const full = isPro && data?.limit < 999 && data?.active >= data?.limit;
-  const base = { invalidate: ['bookings', 'counts', 'notifications'], onSuccess: () => { setAsk(null); setRate(null); } };
+  const base = { invalidate: ['bookings', 'counts', 'notifications', 'provider'], onSuccess: () => { setAsk(null); setRate(null); } };
   const cancel = useAct(isPro ? 'bookings.providerCancel' : 'bookings.cancel', { ...base, ok: isPro ? 'Booking closed.' : 'Booking cancelled.' });
   const accept = useAct('bookings.accept', { ...base, ok: 'Booking accepted.' });
   const done = useAct('bookings.done', { ...base, ok: 'Job marked as done.' });
