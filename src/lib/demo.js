@@ -64,7 +64,7 @@ function find(q = {}) {
 const reviewsOf = (p) => Array.from({ length: Math.min(p.n, 4) }, (_, k) => ({ stars: p.rating >= 4.8 || k % 3 !== 2 ? 5 : 4, comment: COMMENTS[(p.i + k) % COMMENTS.length], createdAt: ago(3 + k * 9), name: NAMES[(p.i + k) % NAMES.length] }));
 
 /* ── chat ── */
-const REPLIES = (p) => [`Hello! This is ${p.name}. Thanks for your message. (Demo reply: real providers answer you here.)`, 'Sure, I am available this week. In the real app we agree on the details here, then you tap Book.', 'Thanks! Use the menu in this chat to quote one of my services. (Demo reply)'];
+const REPLIES = (p) => [`Hello! This is ${p.name}. Thanks for your message. How can I help you today? (Demo reply)`, 'Sure, I am available this week. Let me know your preferred schedule and location. (Demo reply)', 'Thank you! You can tap the menu in this chat to see my services and prices. (Demo reply)'];
 const visible = (msgs = []) => msgs.filter((m) => m.at <= Date.now());
 const item = (m) => ({ id: m.id, mine: m.mine, body: m.body, listingId: m.listingId || null, listingTitle: m.listingTitle || null, listingPrice: m.listingPrice || null, createdAt: new Date(m.at).toISOString() });
 const pidOf = (b) => b.providerId || String(b.id || '').replace(/^c-/, '');
@@ -109,7 +109,7 @@ const APP = {
     const s = state(), list = (s.chats[p.id] ||= []), now = Date.now();
     list.push({ id: `m${now}`, mine: true, body: text, at: now, ...tag });
     const n = list.filter((m) => !m.mine).length;
-    const body = tag.listingTitle ? `Hi! Thanks for asking about "${tag.listingTitle}". In the real app I would send my exact quote here. (Demo reply from ${p.name})` : REPLIES(p)[n % 3];
+    const body = tag.listingTitle ? `Hi! Thanks for asking about "${tag.listingTitle}". When would you like us to schedule it? (Demo reply)` : REPLIES(p)[n % 3];
     list.push({ id: `m${now}r`, mine: false, body, at: now + 2500 });
     save(s); return { ok: true };
   },
