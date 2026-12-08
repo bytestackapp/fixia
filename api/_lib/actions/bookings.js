@@ -21,13 +21,13 @@ export async function list(user) {
     const ids = [...new Set(rows.map((r) => r.regular_user_id))];
     const us = ids.length ? (await sb(`users?id=in.(${ids.map(q).join(',')})&select=id,first_name,last_name,phone`)) || [] : [];
     const pkg = await getPackage(prov.package_id);
-    return { limit: pkg?.booking_limit ?? 5, active: rows.filter((r) => r.status === 'active').length, items: rows.map((r) => { const c = us.find((u) => u.id === r.regular_user_id); return shape(r, { name: c ? `${c.first_name} ${c.last_name}` : 'Customer', phone: ['pending', 'active'].includes(r.status) ? c?.phone : null }); }) };
+    return { limit: pkg?.booking_limit ?? 5, active: rows.filter((r) => r.status === 'active').length, items: rows.map((r) => { const c = us.find((u) => u.id === r.regular_user_id); return shape(r, { name: c ? `${c.first_name} ${c.last_name}` : 'Customer', phone: null }); }) };
   }
   const rows = (await sb(`inquiries?regular_user_id=eq.${q(user.id)}&order=updated_at.desc&limit=200`)) || [];
   const pids = [...new Set(rows.map((r) => r.provider_id))];
   const provs = pids.length ? (await sb(`providers?id=in.(${pids.map(q).join(',')})&select=id,biz_name,city_name,province_name,user_id,avatar_url`)) || [] : [];
   const us = provs.length ? (await sb(`users?id=in.(${provs.map((p) => q(p.user_id)).join(',')})&select=id,phone`)) || [] : [];
-  return { items: rows.map((r) => { const p = provs.find((x) => x.id === r.provider_id) || {}; return shape(r, { id: p.id, name: p.biz_name || 'Provider', avatarUrl: p.avatar_url, location: [p.city_name, p.province_name].filter(Boolean).join(', '), phone: ['pending', 'active', 'done'].includes(r.status) ? us.find((u) => u.id === p.user_id)?.phone : null }); }) };
+  return { items: rows.map((r) => { const p = provs.find((x) => x.id === r.provider_id) || {}; return shape(r, { id: p.id, name: p.biz_name || 'Provider', avatarUrl: p.avatar_url, location: [p.city_name, p.province_name].filter(Boolean).join(', '), phone: null }); }) };
 }
 
 export async function create(user, { providerId, listingId, message }, req) {

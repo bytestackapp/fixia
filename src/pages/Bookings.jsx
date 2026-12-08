@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Star, Phone, MessageSquare, MessageCircle, Check, TriangleAlert, X } from 'lucide-react';
+import { Star, MessageCircle, Check, TriangleAlert, X } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { useBookings, useCounts, useAct } from '../lib/queries.js';
 import { bumpAd } from '../lib/ads.jsx';
@@ -21,7 +21,7 @@ export default function Bookings() {
   const { user } = useAuth(); const isPro = user.role === 'provider';
   const { data, error, isLoading, refetch } = useBookings();
   const counts = useCounts().data?.unread || 0;
-  const [tab, setTab] = useState('all'), [ask, setAsk] = useState(null), [rate, setRate] = useState(null), [contact, setContact] = useState(null), [chat, setChat] = useState(null);
+  const [tab, setTab] = useState('all'), [ask, setAsk] = useState(null), [rate, setRate] = useState(null), [chat, setChat] = useState(null);
   const full = isPro && data?.limit < 999 && data?.active >= data?.limit;
   const base = { invalidate: ['bookings', 'counts', 'notifications', 'provider'], onSuccess: () => { setAsk(null); setRate(null); } };
   const cancel = useAct(isPro ? 'bookings.providerCancel' : 'bookings.cancel', { ...base, ok: isPro ? 'Booking closed.' : 'Booking cancelled.' });
@@ -49,7 +49,6 @@ export default function Bookings() {
             const open = ['pending', 'active'].includes(b.status);
             const items = [
               { icon: MessageCircle, label: 'Message', onClick: () => setChat({ bookingId: b.id, with: b.with }) },
-              b.with.phone && { icon: Phone, label: 'Contact', onClick: () => setContact(b) },
               isPro && b.status === 'pending' && { icon: Check, label: 'Accept', muted: full, onClick: () => (full ? toast(LIMIT_MSG, 'error') : accept.mutate({ id: b.id })) },
               isPro && b.status === 'active' && { icon: Check, label: 'Job done', onClick: () => setAsk({ kind: 'done', b }) },
               !isPro && b.status === 'done' && { icon: Check, label: 'Confirm', onClick: () => setRate(b) },
@@ -80,20 +79,6 @@ export default function Bookings() {
       )}
 
       <ChatDialog b={chat} onClose={() => setChat(null)} />
-
-      <Dialog open={!!contact} onClose={() => setContact(null)} title="Contact">
-        {contact && (
-          <>
-            <p className="muted small">{isPro ? 'Customer' : 'Provider'}: <b>{contact.with.name}</b></p>
-            <div className="info-box"><div className="info-row"><span>Mobile number</span><b className="num">{contact.with.phone}</b></div></div>
-            <div className="dlg__actions">
-              <a className="btn btn--primary" href={`tel:${contact.with.phone}`}><Phone size={16} aria-hidden="true" /> Call</a>
-              <a className="btn btn--secondary" href={`sms:${contact.with.phone}`}><MessageSquare size={16} aria-hidden="true" /> Message</a>
-              <Button variant="quiet" onClick={() => setContact(null)}>Cancel</Button>
-            </div>
-          </>
-        )}
-      </Dialog>
 
       <Confirm open={ask?.kind === 'cancel'} title={isPro && ask?.b.status === 'pending' ? 'Reject this booking?' : 'Cancel this booking?'} confirmLabel={isPro && ask?.b.status === 'pending' ? 'Yes, reject' : 'Yes, cancel'} danger busy={cancel.isPending} onClose={() => setAsk(null)} onConfirm={() => cancel.mutate({ id: ask.b.id })}>The other person will be notified.</Confirm>
       <Confirm open={ask?.kind === 'done'} title="Mark this job as done?" confirmLabel="Job done" busy={done.isPending} onClose={() => setAsk(null)} onConfirm={() => done.mutate({ id: ask.b.id })}>The customer is asked to confirm and rate. Only do this when the work is finished.</Confirm>

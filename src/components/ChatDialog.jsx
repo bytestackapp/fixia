@@ -18,7 +18,7 @@ export default function ChatDialog({ b, onClose }) {
     queryFn: () => call('chat.list', { id: b.convId, providerId: b.providerId, bookingId: b.bookingId }),
     enabled: !!b, staleTime: 0, refetchInterval: b ? 8000 : false,
   });
-  const [text, setText] = useState(''), [busy, setBusy] = useState(false), [dlg, setDlg] = useState(null), [form, setForm] = useState({ listing: '', job: '' });
+  const [text, setText] = useState(''), [busy, setBusy] = useState(false), [dlg, setDlg] = useState(null), [form, setForm] = useState({ listing: '', job: '' }), [quoting, setQuoting] = useState('');
   const box = useRef(null);
   const n = data?.items.length || 0;
 
@@ -42,10 +42,10 @@ export default function ChatDialog({ b, onClose }) {
   }
 
   async function quote(listingId) {
-    setBusy(true);
-    try { await call('chat.send', { id: data.id, listingId }); setDlg(null); await refresh(); }
+    setBusy(true); setQuoting(listingId);
+    try { await call('chat.send', { id: data.id, listingId }); await refresh(); setDlg(null); }
     catch (err) { toast(err.message, 'error'); }
-    setBusy(false);
+    setBusy(false); setQuoting('');
   }
 
   function openBook() {
@@ -117,7 +117,7 @@ export default function ChatDialog({ b, onClose }) {
           <ul className="sub-list">
             {data.listings.map((l) => (
               <li key={l.id}><button type="button" className="sub-card" disabled={busy} onClick={() => quote(l.id)}>
-                <span><b>{l.title}</b>{l.priceLabel && <><br /><small className="muted">{l.priceLabel}</small></>}</span><ChevronRight size={16} aria-hidden="true" />
+                <span><b>{l.title}</b>{l.priceLabel && <><br /><small className="muted">{l.priceLabel}</small></>}</span>{quoting === l.id ? <span className="spinner" aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
               </button></li>
             ))}
           </ul>
