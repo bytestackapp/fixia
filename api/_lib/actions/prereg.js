@@ -156,7 +156,9 @@ async function activateOne(r) {
   const followers = (await sb(`preregistrations?referred_by=eq.${q(r.referral_code)}&status=eq.activated&select=user_id,role`)) || [];
   for (const f of followers) await linkOnce({ id: f.user_id }, r.referral_code, f.role === 'provider');
 
-  await notify(user.id, 'Welcome to Fixia VIP', 'Fixia has launched and your VIP pass is active. Enjoy!', 'welcome');
+  await notify(user.id, 'Welcome to Fixia VIP', r.role === 'provider'
+    ? 'Fixia has launched and your VIP pass is active!\n\nIMPORTANT: customers can only find you after you add at least one service. Without a service, you will not appear in search.\n\nTap "Add services" to add your first service now.'
+    : 'Fixia has launched and your VIP pass is active. Enjoy!', 'welcome');
   mail('vip_welcome', { email: r.email, fullName: `${r.first_name} ${r.last_name}` });
   await patch(`preregistrations?id=eq.${q(r.id)}`, { status: 'activated', user_id: user.id, password_hash: '' });
 }

@@ -50,7 +50,7 @@ A['provider.approve'] = async (_a, { providerId }) => {
   // paid plan approved by admin: start the subscription period now
   const paidPlan = !!pkg && pkg.price > 0;
   if (paidPlan && !u.subscription_end) await applyPackage(u, pkg, PERIOD_DAYS[pkg.period] ?? null, { payment_status: 'verified' });
-  await notify(prov.user_id, 'Application approved', 'Your provider account is active. Add your services and start receiving bookings. Welcome to Fixia!', 'welcome');
+  await notify(prov.user_id, 'Application approved', 'Congratulations! Your provider account is approved.\n\nIMPORTANT: customers can only find you after you add at least one service. Without a service, you will not appear in search.\n\nTap "Add services" to add your first service now.', 'welcome');
   if (paidPlan || ['verified', 'paid'].includes(u.payment_status)) await credit(prov.user_id, 5).catch(() => {});
   mail('provider_approved', { email: u.email, fullName: `${u.first_name} ${u.last_name}`, bizName: prov.biz_name });
 };
