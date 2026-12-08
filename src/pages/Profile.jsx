@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../lib/auth.jsx';
 import { useProfile } from '../lib/queries.js';
 import { Tabs } from '../components/ui/Kit.jsx';
+import { DEMO } from '../lib/demo.js';
 import { ErrorState } from '../components/States.jsx';
 import Overview from './profile/Overview.jsx';
 import Edit from './profile/Edit.jsx';
@@ -15,7 +16,7 @@ export default function Profile() {
   const { user } = useAuth(); const isPro = user.role === 'provider'; const isAdmin = user.role === 'admin';
   const [sp, setSp] = useSearchParams();
   const { data, error, refetch } = useProfile();
-  const tabs = [['overview', 'Overview'], ...(isPro ? [['services', 'Services'], ['reviews', 'Reviews']] : []), ['edit', 'Edit'], ['security', 'Security'], ['plan', 'Plan'], ...(isAdmin ? [] : [['referral', 'Referrals']])];
+  const tabs = DEMO ? [['overview', 'Overview']] : [['overview', 'Overview'], ...(isPro ? [['services', 'Services'], ['reviews', 'Reviews']] : []), ['edit', 'Edit'], ['security', 'Security'], ['plan', 'Plan'], ...(isAdmin ? [] : [['referral', 'Referrals']])];
   const tab = tabs.some(([k]) => k === sp.get('tab')) ? sp.get('tab') : 'overview';
   if (error) return <ErrorState error={error} retry={refetch} />;
   if (!data) return <><header className="page-head"><h1>Profile</h1></header><div className="skeleton" style={{ height: 160 }} /></>;

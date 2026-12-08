@@ -78,7 +78,6 @@ export function SignupChoice() {
   return (
     <Page>
       <div className="logo-wrap"><Logo /><p className="logo-sub">Choose the account type that fits you</p></div>
-      {prereg && <div className="banner banner--warn"><h3>Pre-registration is open</h3><p className="small">Reserve your Fixia VIP spot now. Your account is activated on launch day.</p></div>}
       <Link to="/signup/customer" className="type-card">
         <span className="type-card__icon type-card__icon--a"><Search size={24} aria-hidden="true" /></span>
         <span className="type-card__body">
@@ -359,7 +358,7 @@ export function SignupCustomer() {
           <p className="muted">{prereg ? 'Reserve your Fixia VIP spot. Your account is created on launch day.' : 'Start free. You can upgrade any time.'}</p>
           {plans ? <PlanPicker plans={plans} value={plan} onChange={setPlan} /> : <div className="skeleton" style={{ height: 120 }} />}
           <AgreeNote checked={agree} onChange={setAgree} />
-          <div className="vf-actions"><Button onClick={paid ? () => setStep(step + 1) : () => (prereg ? reserve() : create())} loading={s.busy} disabled={!plan || !agree}>{paid ? 'Continue' : prereg ? 'Reserve my VIP spot' : 'Create account'}</Button>{needsCode && <Button variant="secondary" onClick={() => setStep(1)}>Back</Button>}</div>
+          <div className="vf-actions"><Button onClick={paid ? () => setStep(step + 1) : () => (prereg ? reserve() : create())} loading={s.busy} disabled={!plan || !agree}>{paid ? 'Continue' : prereg ? 'Pre-Register' : 'Create account'}</Button>{needsCode && <Button variant="secondary" onClick={() => setStep(1)}>Back</Button>}</div>
         </div>
       )}
       {name === 'Payment' && <PayStep plan={picked} busy={s.busy} actionLabel="Create account" onBack={() => setStep(step - 1)} onPay={onPay} />}
@@ -469,7 +468,7 @@ export function SignupProvider() {
           <p className="muted">{prereg ? 'Reserve your Fixia VIP spot. Our team will check your ID before launch, then your account is created on launch day.' : 'Choose a plan. Our team reviews every application within 24–48 hours.'}</p>
           {plans ? <PlanPicker plans={plans} value={plan} onChange={setPlan} /> : <div className="skeleton" style={{ height: 120 }} />}
           <AgreeNote checked={agree} onChange={setAgree} />
-          <div className="vf-actions"><Button onClick={paid ? () => go(step + 1) : () => (prereg ? reserve() : create())} loading={s.busy} disabled={!plan || !agree}>{paid ? 'Continue' : prereg ? 'Reserve my VIP spot' : 'Submit application'}</Button><Button variant="secondary" onClick={() => go(step - 1)}>Back</Button></div>
+          <div className="vf-actions"><Button onClick={paid ? () => go(step + 1) : () => (prereg ? reserve() : create())} loading={s.busy} disabled={!plan || !agree}>{paid ? 'Continue' : prereg ? 'Pre-Register' : 'Submit application'}</Button><Button variant="secondary" onClick={() => go(step - 1)}>Back</Button></div>
         </div>
       )}
       {name === 'Payment' && <PayStep plan={picked} busy={s.busy} actionLabel="Submit application" onBack={() => go(step - 1)} onPay={onPay} />}

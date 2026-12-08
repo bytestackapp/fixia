@@ -1,4 +1,5 @@
 // The one place the browser talks to the server. Inside the APK, API_BASE points at your Vercel domain.
+import { DEMO, demoApi } from './demo.js';
 const BASE = import.meta.env.VITE_API_BASE || '';
 const KEY = 'fixia.token';
 
@@ -10,6 +11,7 @@ export class ApiError extends Error {
 }
 
 export async function api(path, body = {}) {
+  if (DEMO) return demoApi(path, body);
   let res;
   try {
     res = await fetch(`${BASE}/api/${path}`, {

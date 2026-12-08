@@ -484,3 +484,12 @@ img, svg, video, canvas { max-width: 100%; }
 .booking__foot .btn { flex: 0 1 auto; min-width: 0; padding: 0 12px; white-space: nowrap; }
 .booking__foot .btn:first-child:nth-last-child(n+2),
 .booking__foot .btn:first-child:nth-last-child(n+2) ~ .btn { flex: 1 1 0; padding: 0 8px; }
+
+/* Sign-up Plan step: a single plan card keeps the same size as in the regular sign-up (not stretched full width) */
+.login__main .plans:not(.plans--methods) { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+
+/* Demo banner */
+.demo-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 8px 14px; background: linear-gradient(135deg, #F2622B, #D94F1C); color: #fff; font-size: .78rem; line-height: 1.35; }
+.demo-bar b { font-weight: 800; }
+.demo-bar__btn { flex: none; padding: 6px 14px; background: #fff; color: var(--brand-dark); border-radius: 999px; font-weight: 800; font-size: .75rem; text-decoration: none; white-space: nowrap; }
+@media (min-width: 900px) { .demo-bar { margin-left: var(--rail); } }

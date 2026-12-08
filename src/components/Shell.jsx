@@ -7,6 +7,7 @@ import { enablePush } from '../lib/push.js';
 import { PopupHost } from '../lib/ads.jsx';
 import Logo from './Logo.jsx';
 import MessageGate from './MessageGate.jsx';
+import DemoBanner from './DemoBanner.jsx';
 import PullToRefresh from './PullToRefresh.jsx';
 import { Confirm } from './ui/Dialog.jsx';
 import './Shell.css';
@@ -42,6 +43,7 @@ export default function Shell() {
   return (
     <div className="shell">
       <a className="skip-link" href="#main">Skip to content</a>
+      <DemoBanner />
 
       <header className="topbar">
         <Link to="/" className="topbar__logo" aria-label="Fixia home">fix<span>ia</span></Link>

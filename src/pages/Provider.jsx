@@ -11,6 +11,7 @@ import { RowsSkeleton, ErrorState, Empty } from '../components/States.jsx';
 import Dialog from '../components/ui/Dialog.jsx';
 import Field from '../components/ui/Field.jsx';
 import { bumpAd } from '../lib/ads.jsx';
+import { DEMO, DEMO_MSG } from '../lib/demo.js';
 
 const month = (d) => new Date(d).toLocaleDateString('en-PH', { year: 'numeric', month: 'long' });
 const day = (d) => new Date(d).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' });
@@ -81,7 +82,7 @@ export default function Provider() {
 
       {!isOwn && user.role === 'regular' && (
         <div className="contact-bar">
-          <Button onClick={() => setDlg('book')} disabled={!listings.length || !!data.booking}><ClipboardList size={18} aria-hidden="true" style={{ flex: 'none' }} /> {data.booking ? 'Booking in progress' : 'Book provider'}</Button>
+          <Button onClick={() => (DEMO ? toast(DEMO_MSG, 'info') : setDlg('book'))} disabled={!listings.length || !!data.booking}><ClipboardList size={18} aria-hidden="true" style={{ flex: 'none' }} /> {data.booking ? 'Booking in progress' : 'Book provider'}</Button>
           <Button variant="secondary" onClick={() => setChat({ providerId: id, with: { name: p.name } })}><MessageCircle size={18} aria-hidden="true" style={{ flex: 'none' }} /> Message</Button>
         </div>
       )}

@@ -8,6 +8,7 @@ import Dialog, { Confirm } from './ui/Dialog.jsx';
 import Button from './ui/Button.jsx';
 import Field from './ui/Field.jsx';
 import { Menu } from '../pages/admin/kit.jsx';
+import { DEMO, DEMO_MSG } from '../lib/demo.js';
 
 /* b = { providerId } (customer opens from a provider page) | { bookingId } | { convId }, plus with: { name } */
 export default function ChatDialog({ b, onClose }) {
@@ -49,6 +50,7 @@ export default function ChatDialog({ b, onClose }) {
   }
 
   function openBook() {
+    if (DEMO) return toast(DEMO_MSG, 'info');
     if (!data.listings.length) return toast('This provider has no services to book yet.', 'error');
     const lastQuote = [...data.items].reverse().find((m) => m.listingId && data.listings.some((l) => l.id === m.listingId));
     const l = data.listings.find((x) => x.id === lastQuote?.listingId) || data.listings[0];

@@ -5,12 +5,12 @@ import { httpError } from '../auth.js';
 import { settings } from '../settings.js';
 import { upload, remove, signedUrl } from '../storage.js';
 import { mail } from '../mail.js';
-import { genCode, credit } from '../referral.js';
+import { genCode } from '../referral.js';
 import { getPackage, applyPackage, notify, PERIOD_DAYS, PREREG_PLAN } from '../packages.js';
 import { checkAccount, checkUnique, requireProof, baseUser, linkReferral } from './registration.js';
 
 const APP = () => process.env.APP_URL || 'https://gofixia.vercel.app';
-const POINTS = { regular: 3, provider: 5 };   // points the inviter earns when the invited person's VIP account is activated
+const REFERRAL_POINTS = 1;   // points the inviter earns per invited provider, paid when the admin pre-approves that provider
 const patch = (path, body) => sb(path, { method: 'PATCH', prefer: 'return=minimal', body });
 const COLS = 'id,role,status,email,username,phone,first_name,last_name,referral_code,referred_by,user_id,data,id_file_url,avatar_url,created_at';
 const get = async (id) => {
@@ -80,11 +80,18 @@ export async function list(_a, { status: st }) {
 }
 
 // provider ID checked: the ID photo is deleted right away
+async function payReferrer(code) {
+  const u = (await sb(`users?referral_code=eq.${q(code)}&select=id,referral_points&limit=1`))?.[0];
+  if (u) { await patch(`users?id=eq.${q(u.id)}`, { referral_points: (u.referral_points || 0) + REFERRAL_POINTS }); return; }
+  const p = (await sb(`preregistrations?referral_code=eq.${q(code)}&select=id,referral_points&limit=1`))?.[0];
+  if (p) await patch(`preregistrations?id=eq.${q(p.id)}`, { referral_points: (p.referral_points || 0) + REFERRAL_POINTS });
+}
 export async function approve(_a, { id }) {
   const r = await get(id);
   if (r.status !== 'pending') throw httpError(409, 'Already handled.');
   await remove(r.id_file_url);
   await patch(`preregistrations?id=eq.${q(id)}`, { status: 'approved', id_file_url: null });
+  if (r.role === 'provider' && r.referred_by) await payReferrer(r.referred_by);
 }
 export async function reject(_a, { id, reason }) {
   const r = await get(id);
@@ -106,9 +113,10 @@ export async function retry(_a, { id }) {
 }
 
 /* ── launch day: creates the real accounts, 10 at a time (the admin page repeats until none are left) ── */
-async function linkOnce(user, code) {
+async function linkOnce(user, code, paid) {
   const had = await sb(`referrals?referred_id=eq.${q(user.id)}&select=id&limit=1`);
   if (!had?.length) await linkReferral(user, code);
+  if (paid) await patch(`referrals?referred_id=eq.${q(user.id)}&status=eq.pending`, { status: 'credited', points_awarded: REFERRAL_POINTS, credited_at: new Date().toISOString() });
 }
 
 async function activateOne(r) {
@@ -133,6 +141,7 @@ async function activateOne(r) {
       const row = { ...(await baseUser(d, 'regular')), referral_code: r.referral_code, status: 'active', package_id: pkg.id, package_name: pkg.name, ads_free: pkg.ads_free ?? false, payment_status: 'verified' };
       user = (await sb('users', { method: 'POST', body: row }))?.[0];
     }
+    if (r.referral_points) await patch(`users?id=eq.${q(user.id)}`, { referral_points: r.referral_points });
     await patch(`preregistrations?id=eq.${q(r.id)}`, { user_id: user.id });
   }
 
@@ -142,10 +151,10 @@ async function activateOne(r) {
   }
   await applyPackage(user, pkg, PERIOD_DAYS[pkg.period] ?? null, { payment_method: 'prereg', payment_status: 'verified' });
 
-  // referrals: work in any activation order
-  if (r.referred_by) { await linkOnce(user, r.referred_by); await credit(user.id, POINTS[r.role]).catch(() => {}); }
+  // referrals are only recorded here. Points for providers were already paid at pre-approval.
+  if (r.referred_by) await linkOnce(user, r.referred_by, r.role === 'provider');
   const followers = (await sb(`preregistrations?referred_by=eq.${q(r.referral_code)}&status=eq.activated&select=user_id,role`)) || [];
-  for (const f of followers) { await linkOnce({ id: f.user_id }, r.referral_code); await credit(f.user_id, POINTS[f.role]).catch(() => {}); }
+  for (const f of followers) await linkOnce({ id: f.user_id }, r.referral_code, f.role === 'provider');
 
   await notify(user.id, 'Welcome to Fixia VIP', 'Fixia has launched and your VIP pass is active. Enjoy!', 'welcome');
   mail('vip_welcome', { email: r.email, fullName: `${r.first_name} ${r.last_name}` });
