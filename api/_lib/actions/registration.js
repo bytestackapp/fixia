@@ -7,15 +7,18 @@ import { settings } from '../settings.js';
 import { mail } from '../mail.js';
 import { upload } from '../storage.js';
 import { genCode, credit } from '../referral.js';
-import { getPackage, applyPackage, FREE, PERIOD_DAYS } from '../packages.js';
+import { getPackage, applyPackage, FREE, PERIOD_DAYS, PREREG_PLAN } from '../packages.js';
 import { upgradeManual } from './account.js';
 import { assertFeaturedOpen, hideFeatured } from '../featured.js';
 
 const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
 const EMAIL = /^\S+@\S+\.\S+$/, PHONE = /^(09\d{9}|\+639\d{9})$/, USER = /^[a-z0-9._]{3,30}$/;
 const MANUAL = ['gcash', 'maya', 'bank'];
+async function closedForPrereg() {
+  if ((await settings()).prereg_enabled === 'true') throw httpError(403, 'Pre-registration is open. Please reserve your VIP spot instead.');
+}
 
-function checkAccount(d) {
+export function checkAccount(d) {
   const v = (c, m) => { if (!c) throw httpError(400, m); };
   v(d.firstName?.trim() && d.lastName?.trim(), 'First and last name are required.');
   v(EMAIL.test(d.email || ''), 'Enter a valid email address.');
@@ -25,26 +28,31 @@ function checkAccount(d) {
 }
 export async function checkUnique(d) {
   const e = encodeURIComponent;
-  const [em, un, ph] = await Promise.all([
-    sb(`users?email=eq.${e(d.email.trim().toLowerCase())}&select=id&limit=1`),
-    sb(`users?username=eq.${e(d.username.trim().toLowerCase())}&select=id&limit=1`),
-    sb(`users?phone=eq.${e(d.phone.trim())}&select=id&limit=1`),
+  const mailA = d.email.trim().toLowerCase(), nameA = d.username.trim().toLowerCase(), telA = d.phone.trim();
+  const [em, un, ph, pem, pun, pph] = await Promise.all([
+    sb(`users?email=eq.${e(mailA)}&select=id&limit=1`),
+    sb(`users?username=eq.${e(nameA)}&select=id&limit=1`),
+    sb(`users?phone=eq.${e(telA)}&select=id&limit=1`),
+    sb(`preregistrations?email=eq.${e(mailA)}&select=id&limit=1`),
+    sb(`preregistrations?username=eq.${e(nameA)}&select=id&limit=1`),
+    sb(`preregistrations?phone=eq.${e(telA)}&select=id&limit=1`),
   ]);
   if (em?.length) throw httpError(409, 'This email is already registered. Please sign in.');
-  if (un?.length) throw httpError(409, 'That username is taken.');
-  if (ph?.length) throw httpError(409, 'This phone number is already registered.');
+  if (pem?.length) throw httpError(409, 'This email is already pre-registered.');
+  if (un?.length || pun?.length) throw httpError(409, 'That username is taken.');
+  if (ph?.length || pph?.length) throw httpError(409, 'This phone number is already registered.');
 }
-async function requireProof(d) {
+export async function requireProof(d) {
   const s = await settings();
   if (s.otp_enabled === 'false' || (s.otp_enabled !== 'true' && !s.otp_test_code)) return;   // verification switched off
   if (!checkProof(d.proof, d.email)) throw httpError(400, 'Please verify your email first.');
 }
-const baseUser = async (d, role) => ({
+export const baseUser = async (d, role) => ({
   email: d.email.trim().toLowerCase(), username: d.username.trim().toLowerCase(),
   password_hash: d.passwordHash || await bcrypt.hash(d.password, 12), first_name: d.firstName.trim(), last_name: d.lastName.trim(),
   phone: d.phone.trim(), role, is_inactive: false, referral_code: genCode(), referred_by: d.referredBy || null,
 });
-async function linkReferral(newUser, code) {
+export async function linkReferral(newUser, code) {
   if (!code) return;
   const ref = (await sb(`users?referral_code=eq.${q(code)}&select=id&limit=1`))?.[0];
   if (ref) await sb('referrals', { method: 'POST', prefer: 'return=minimal', body: { referrer_id: ref.id, referred_id: newUser.id, points: 0, status: 'pending' } });
@@ -73,6 +81,7 @@ function checkManual(d, pkg) {
 }
 // Validates a whole sign-up (used before taking an online payment). Returns the chosen plan.
 export async function checkSignup(d, role) {
+  await closedForPrereg();
   checkAccount(d); await checkUnique(d); await requireProof(d);
   return role === 'provider' ? checkProvider(d) : planFor(d, 'regular');
 }
@@ -112,6 +121,7 @@ async function insertProvider(d, pkg, pay = null) {
 }
 
 export const registerRegular = async (_u, d) => {
+  await closedForPrereg();
   checkAccount(d); await checkUnique(d); await requireProof(d);
   let pkg = null;
   if (d.payment) { pkg = await planFor(d, 'regular'); checkManual(d, pkg); }
@@ -122,6 +132,7 @@ export const registerRegular = async (_u, d) => {
 };
 
 export const registerProvider = async (_u, d) => {
+  await closedForPrereg();
   checkAccount(d); await checkUnique(d); await requireProof(d);
   const pkg = await checkProvider(d);
   if (d.payment) checkManual(d, pkg);
@@ -194,6 +205,10 @@ export async function resetConfirm(_u, { token, password }) {
 
 export async function publicPackages(_u, { type }) {
   const t = type === 'provider' ? 'provider' : 'regular';
+  if ((await settings()).prereg_enabled === 'true') {
+    const vip = await getPackage(PREREG_PLAN[t]);
+    return { items: vip ? [vip] : [] };
+  }
   const rows = (await sb(`packages?type=eq.${t}&is_active=eq.true&order=sort_order.asc&select=id,name,price,period,icon,popular,badge_label,features,listing_limit,booking_limit,ads_free,is_featured`)) || [];
   return { items: await hideFeatured(rows) };
 }

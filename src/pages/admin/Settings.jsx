@@ -24,6 +24,8 @@ export default function Settings() {
       <Head title="Settings" sub="Each setting is saved on its own and applies right away." />
       <Load q={q}>{(s) => (
         <div className="stack stack--lg">
+          <section className="stack"><div className="section-head"><h2>Pre-registration</h2></div>
+            <div className="cluster"><Switch checked={s.prereg_enabled === 'true'} label="Pre-registration mode" onChange={(v) => otp.mutate({ key: 'prereg_enabled', value: v ? 'true' : 'false' })} /><span>Pre-registration mode: sign-ups only reserve a Fixia VIP spot. No account is created.</span></div></section>
           <section className="stack"><div className="section-head"><h2>Email verification at sign-up</h2></div>
             <div className="cluster"><Switch checked={s.otp_enabled === 'true'} label="Require email verification" onChange={(v) => otp.mutate({ key: 'otp_enabled', value: v ? 'true' : 'false' })} /><span>Require a code sent by email</span></div>
             <Setting k="otp_test_code" label="Fixed test code" type="text" maxLength={6} hint="6 digits. While set, every sign-up uses this code and no email is sent. Leave empty for real codes." v={s.otp_test_code} /></section>

@@ -3,6 +3,7 @@ import { useAdm, Load, Head } from './kit.jsx';
 
 const ITEMS = [
   ['pending', 'Provider applications to review', 'pending'],
+  ['prereg', 'Pre-registrations to review', 'prereg'],
   ['upgrades', 'Upgrade payments to check', 'upgrades'],
   ['boosts', 'Featured boosts to check', 'boosts'],
   ['requests', 'Change requests', 'requests'],

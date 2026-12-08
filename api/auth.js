@@ -7,6 +7,7 @@ import { route, clientIp } from './_lib/http.js';
 import { downgradeIfExpired } from './_lib/packages.js';
 import * as reg from './_lib/actions/registration.js';
 import * as Pay from './_lib/actions/payments.js';
+import * as Pre from './_lib/actions/prereg.js';
 import { feeRows, methodKey } from './_lib/fees.js';
 
 const publicFees = async () => ({
@@ -50,4 +51,5 @@ export default route({
   'reset.request': reg.resetRequest, 'reset.validate': reg.resetValidate, 'reset.confirm': reg.resetConfirm,
   'packages.public': reg.publicPackages, 'fees.public': publicFees,
   'signup.pay': Pay.signupCheckout, 'signup.finish': Pay.signupFinish,
+  'prereg.status': Pre.status, 'prereg.submit': Pre.submit,
 });

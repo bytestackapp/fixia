@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { Search, Wrench, Check, ChevronRight } from 'lucide-react';
+import { Search, Wrench, Check, ChevronRight, Copy } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { shrink } from '../lib/image.js';
@@ -35,12 +35,50 @@ const ID_TYPES = ['PhilSys / National ID', "Driver's License", 'Passport', 'SSS 
 const Page = ({ children, wide }) => <div className="login"><main className="login__main" style={{ alignContent: 'start', maxWidth: wide ? 560 : 460 }}><div className="stack stack--lg" style={{ width: '100%' }}>{children}</div></main></div>;
 const Perk = ({ children }) => <div className="perk"><Check size={12} aria-hidden="true" />{children}</div>;
 
+/* true while the admin has pre-registration switched on (null = still checking) */
+function usePrereg() {
+  const [on, setOn] = useState(null);
+  useEffect(() => { api('auth', { action: 'prereg.status' }).then((r) => setOn(!!r.enabled)).catch(() => setOn(false)); }, []);
+  return on;
+}
+
+/* Shown after a successful pre-registration. The invite link is shown only here. */
+function PreregDone({ code }) {
+  const link = `${window.location.origin}/signup?ref=${code}`;
+  const [copied, setCopied] = useState(false);
+  async function copy() {
+    try { await navigator.clipboard.writeText(link); setCopied(true); toast('Link copied.'); }
+    catch { toast('Could not copy. Press and hold the link to copy it.', 'error'); }
+  }
+  return (
+    <>
+      <div className="logo-wrap"><Logo /></div>
+      <div className="state-box">
+        <span className="state-icon tone--ok"><Check size={28} aria-hidden="true" /></span>
+        <h1>Your VIP spot is reserved</h1>
+        <p className="muted">We will email you when Fixia launches and your VIP account is ready.</p>
+      </div>
+      <div className="banner banner--warn">
+        <h3>Save your invite link now</h3>
+        <p className="small">Share it with friends. You earn referral points when they join. You will not be able to see this link again until launch day, so copy it and keep it safe. We also sent a copy to your email.</p>
+        <div className="linkbox">
+          <code title={link}>{link}</code>
+          <button type="button" className="iconbtn iconbtn--sm" aria-label="Copy link" onClick={copy}>{copied ? <Check size={16} /> : <Copy size={16} />}</button>
+        </div>
+      </div>
+      <Link className="btn btn--secondary btn--block" to="/login">Back to sign in</Link>
+    </>
+  );
+}
+
 export function SignupChoice() {
   const [sp] = useSearchParams();
+  const prereg = usePrereg();
   useEffect(() => { const r = sp.get('ref'); if (r) localStorage.setItem('fixia.ref', r); }, [sp]);
   return (
     <Page>
       <div className="logo-wrap"><Logo /><p className="logo-sub">Choose the account type that fits you</p></div>
+      {prereg && <div className="banner banner--warn"><h3>Pre-registration is open</h3><p className="small">Reserve your Fixia VIP spot now. Your account is activated on launch day.</p></div>}
       <Link to="/signup/customer" className="type-card">
         <span className="type-card__icon type-card__icon--a"><Search size={24} aria-hidden="true" /></span>
         <span className="type-card__body">
@@ -261,19 +299,30 @@ export function SignupCustomer() {
   const s = useAccountSteps('regular'); const [step, setStep] = usePersist('regular.step', 0); const [needsCode, setNeedsCode] = usePersist('regular.needsCode', true);
   const { plans } = usePlans('regular'); const [plan, setPlan] = usePersist('regular.plan', ''); const [agree, setAgree] = usePersist('regular.agree', false);
   const [done, setDone] = useState(null), [waiting, setWaiting] = useState(null);
-  useEffect(() => { if (plans && !plan) setPlan(plans.find((p) => p.price === 0)?.id || plans[0]?.id); }, [plans, plan]);
+  const prereg = usePrereg(), [pre, setPre] = useState(null);
+  useEffect(() => { if (plans && (!plan || !plans.some((p) => p.id === plan))) setPlan(plans.find((p) => p.price === 0)?.id || plans[0]?.id); }, [plans, plan]);
   if (user) return <Navigate to="/" replace />;
+  if (pre) return <Page><PreregDone code={pre.code} /></Page>;
   if (waiting) return <Page><PayWait pid={waiting.pid} url={waiting.url} onDone={(r) => { forget(); nav(`/login?paid=${paidKey(r)}`, { replace: true }); }} onCancel={() => setWaiting(null)} /></Page>;
   const picked = plans?.find((p) => p.id === plan);
-  const paid = !!picked && picked.price > 0;
+  const paid = !prereg && !!picked && picked.price > 0;
   const base = needsCode ? ['Details', 'Verify email', 'Plan'] : ['Details', 'Plan'];
-  const steps = [...base, 'Payment'];
+  const steps = prereg ? base : [...base, 'Payment'];
   const muted = paid ? [] : ['Payment'];
   const name = steps[step];
 
   async function next() {
     if (!s.validate()) return; s.setBusy(true);
     try { await s.checkDetails(); const req = await s.sendCode(); setNeedsCode(req); setStep(1); } catch (e) { toast(e.message, 'error'); setStep(0); }
+    s.setBusy(false);
+  }
+  // pre-registration: nothing is created now. The spot is saved and the invite link is shown.
+  async function reserve() {
+    s.setBusy(true);
+    try {
+      const r = await api('auth', { action: 'prereg.submit', role: 'regular', ...s.d, proof: s.proof, referredBy: refCode() });
+      localStorage.removeItem('fixia.ref'); forget(); setPre(r);
+    } catch (e) { toast(e.message, 'error'); }
     s.setBusy(false);
   }
   // free plan: no payment. manual payment: account starts on Free, upgrade waits for approval.
@@ -301,16 +350,16 @@ export function SignupCustomer() {
 
   return (
     <Page>
-      <div className="logo-wrap"><Logo /></div><h1 style={{ textAlign: 'center' }}>Create your account</h1>
+      <div className="logo-wrap"><Logo /></div><h1 style={{ textAlign: 'center' }}>{prereg ? 'Reserve your VIP spot' : 'Create your account'}</h1>
       <Stepper steps={steps} current={step} muted={muted} />
       {name === 'Details' && <DetailsForm s={s} onNext={next} />}
       {name === 'Verify email' && <VerifyForm s={s} onBack={() => setStep(0)} onNext={() => setStep(2)} />}
       {name === 'Plan' && (
         <div className="stack">
-          <p className="muted">Start free. You can upgrade any time.</p>
+          <p className="muted">{prereg ? 'Reserve your Fixia VIP spot. Your account is created on launch day.' : 'Start free. You can upgrade any time.'}</p>
           {plans ? <PlanPicker plans={plans} value={plan} onChange={setPlan} /> : <div className="skeleton" style={{ height: 120 }} />}
           <AgreeNote checked={agree} onChange={setAgree} />
-          <div className="vf-actions"><Button onClick={paid ? () => setStep(step + 1) : () => create()} loading={s.busy} disabled={!plan || !agree}>{paid ? 'Continue' : 'Create account'}</Button>{needsCode && <Button variant="secondary" onClick={() => setStep(1)}>Back</Button>}</div>
+          <div className="vf-actions"><Button onClick={paid ? () => setStep(step + 1) : () => (prereg ? reserve() : create())} loading={s.busy} disabled={!plan || !agree}>{paid ? 'Continue' : prereg ? 'Reserve my VIP spot' : 'Create account'}</Button>{needsCode && <Button variant="secondary" onClick={() => setStep(1)}>Back</Button>}</div>
         </div>
       )}
       {name === 'Payment' && <PayStep plan={picked} busy={s.busy} actionLabel="Create account" onBack={() => setStep(step - 1)} onPay={onPay} />}
@@ -327,15 +376,18 @@ export function SignupProvider() {
   const [biz, setBiz] = usePersist('provider.biz', ''), [street, setStreet] = usePersist('provider.street', ''), [place, setPlace] = useState({});
   const [avatar, setAvatar] = usePersist('provider.avatar', ''), [idType, setIdType] = usePersist('provider.idType', ''), [idFile, setIdFile] = usePersist('provider.idFile', '');
   const [done, setDone] = useState(null), [waiting, setWaiting] = useState(null);
+  const prereg = usePrereg(), [pre, setPre] = useState(null);
+  useEffect(() => { if (prereg && plans?.length && plan !== plans[0].id) setPlan(plans[0].id); }, [prereg, plans, plan]);
   // the location is not saved, so after a reload go back to the Business step to pick it again
   useEffect(() => { const bizAt = needsCode ? 2 : 1; if (step > bizAt && !place.regionName) setStep(bizAt); }, []);   // eslint-disable-line
   if (user) return <Navigate to="/" replace />;
+  if (pre) return <Page><PreregDone code={pre.code} /></Page>;
   if (waiting) return <Page><PayWait pid={waiting.pid} url={waiting.url} onDone={(r) => { forget(); nav(`/login?paid=${paidKey(r)}`, { replace: true }); }} onCancel={() => setWaiting(null)} /></Page>;
   const picked = plans?.find((p) => p.id === plan);
-  const paid = !!picked && picked.price > 0;
+  const paid = !prereg && !!picked && picked.price > 0;
   const all = ['Details', 'Verify email', 'Business', 'Photos & ID', 'Plan'];
   const base = needsCode ? all : all.filter((x) => x !== 'Verify email');
-  const steps = [...base, 'Payment'];
+  const steps = prereg ? base : [...base, 'Payment'];
   const muted = paid ? [] : ['Payment'];
   const name = steps[step];
   const bad = (m) => toast(m, 'error');
@@ -351,6 +403,15 @@ export function SignupProvider() {
   async function pick(setter, opts, e) { try { setter(await shrink(e.target.files[0], opts)); } catch (err) { bad(err.message); } e.target.value = ''; }
   const body = () => ({ ...s.d, proof: s.proof, referredBy: refCode(), bizName: biz, streetAddr: street, ...place, idType, idFile, avatar, packageId: plan });
 
+  // pre-registration: nothing is created now. The spot is saved and the invite link is shown.
+  async function reserve() {
+    s.setBusy(true);
+    try {
+      const r = await api('auth', { action: 'prereg.submit', role: 'provider', ...body() });
+      localStorage.removeItem('fixia.ref'); forget(); setPre(r);
+    } catch (e) { bad(e.message); }
+    s.setBusy(false);
+  }
   // free plan: no payment. manual payment: application is sent with the payment details for review.
   async function create(payment) {
     s.setBusy(true);
@@ -376,7 +437,7 @@ export function SignupProvider() {
 
   return (
     <Page>
-      <div className="logo-wrap"><Logo /></div><h1 style={{ textAlign: 'center' }}>Offer your services</h1>
+      <div className="logo-wrap"><Logo /></div><h1 style={{ textAlign: 'center' }}>{prereg ? 'Reserve your VIP spot' : 'Offer your services'}</h1>
       <Stepper steps={steps} current={step} muted={muted} />
       {name === 'Details' && <DetailsForm s={s} onNext={next} />}
       {name === 'Verify email' && <VerifyForm s={s} onBack={() => go(0)} onNext={() => go(2)} />}
@@ -405,10 +466,10 @@ export function SignupProvider() {
       )}
       {name === 'Plan' && (
         <div className="stack">
-          <p className="muted">Choose a plan. Our team reviews every application within 24–48 hours.</p>
+          <p className="muted">{prereg ? 'Reserve your Fixia VIP spot. Our team will check your ID before launch, then your account is created on launch day.' : 'Choose a plan. Our team reviews every application within 24–48 hours.'}</p>
           {plans ? <PlanPicker plans={plans} value={plan} onChange={setPlan} /> : <div className="skeleton" style={{ height: 120 }} />}
           <AgreeNote checked={agree} onChange={setAgree} />
-          <div className="vf-actions"><Button onClick={paid ? () => go(step + 1) : () => create()} loading={s.busy} disabled={!plan || !agree}>{paid ? 'Continue' : 'Submit application'}</Button><Button variant="secondary" onClick={() => go(step - 1)}>Back</Button></div>
+          <div className="vf-actions"><Button onClick={paid ? () => go(step + 1) : () => (prereg ? reserve() : create())} loading={s.busy} disabled={!plan || !agree}>{paid ? 'Continue' : prereg ? 'Reserve my VIP spot' : 'Submit application'}</Button><Button variant="secondary" onClick={() => go(step - 1)}>Back</Button></div>
         </div>
       )}
       {name === 'Payment' && <PayStep plan={picked} busy={s.busy} actionLabel="Submit application" onBack={() => go(step - 1)} onPay={onPay} />}

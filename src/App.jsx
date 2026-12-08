@@ -21,6 +21,7 @@ import SignupReturn from './pages/SignupReturn.jsx';
 import AdminShell from './pages/admin/AdminShell.jsx';
 import Overview from './pages/admin/Overview.jsx';
 import Pending from './pages/admin/Pending.jsx';
+import Prereg from './pages/admin/Prereg.jsx';
 import Providers from './pages/admin/Providers.jsx';
 import Customers from './pages/admin/Customers.jsx';
 import Upgrades from './pages/admin/Upgrades.jsx';
@@ -75,6 +76,7 @@ export default function App() {
       <Route path="admin" element={<Gate role="admin"><AdminShell /></Gate>}>
         <Route index element={<Overview />} />
         <Route path="pending" element={<Pending />} />
+        <Route path="prereg" element={<Prereg />} />
         <Route path="providers" element={<Providers />} />
         <Route path="customers" element={<Customers />} />
         <Route path="upgrades" element={<Upgrades />} />

@@ -35,6 +35,9 @@ const T = {
 
 T.email_change_code = (d) => [d.email, `${d.code} is your Fixia email change code`, wrap('Confirm your new email', `<p>A change of email was requested for <b>${esc(d.bizName)}</b> on Fixia. Your code is:</p><p style="font:700 30px monospace;letter-spacing:5px;margin:8px 0;color:#12161C">${esc(d.code)}</p><p>Enter it in the Fixia app under Profile &gt; Edit. If you were not expecting this, ignore this email.</p>`)];
 
+T.prereg_confirm = (d) => [d.email, 'Your Fixia VIP spot is reserved', wrap('Your VIP spot is reserved', `<p>Hi ${esc(d.fullName)}, thank you for pre-registering. We will email you when Fixia launches and your VIP account is ready.</p><p>Your personal invite link. Share it with friends to earn referral points:</p><p style="word-break:break-all"><b>${esc(d.link)}</b></p>`)];
+T.vip_welcome = (d) => [d.email, 'Fixia is live - your VIP pass is active', wrap('Welcome to Fixia VIP', `<p>Hi ${esc(d.fullName)}, Fixia has launched and your VIP account is now active. Sign in with the username and password you chose when you pre-registered.</p>`, ['Sign in', '/login'])];
+
 // Never throws: mail trouble must not break sign-up or payments.
 export async function mail(type, data) {
   try {

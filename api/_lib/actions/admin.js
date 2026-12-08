@@ -11,6 +11,7 @@ import { settings, setSetting } from '../settings.js';
 import { resetFees } from '../fees.js';
 import { getPackage, applyPackage, notify, PERIOD_DAYS } from '../packages.js';
 import { startCycle, poolFull } from '../featured.js';
+import * as Pre from './prereg.js';
 
 const patch = (path, body) => sb(path, { method: 'PATCH', prefer: 'return=minimal', body });
 const del = (path) => sb(path, { method: 'DELETE', prefer: 'return=minimal' });
@@ -26,7 +27,8 @@ A.dash = async () => {
   ]);
   return { customers: users.filter((u) => u.role === 'regular').length, providers: provs.filter((p) => p.status === 'approved').length, elite: provs.filter((p) => p.is_elite).length,
     pending: pend.length, requests: reqs.length, reports: reps.length, upgrades: ups.length, uncategorized: (await sb('listings?cat_main=eq.other&select=id')).length, boosts: ((await sb('featured_requests?status=eq.pending&select=id')) || []).length,
-    suspicious: ((await A['suspicious.list']().catch(() => ({ items: [] }))).items || []).length };
+    suspicious: ((await A['suspicious.list']().catch(() => ({ items: [] }))).items || []).length,
+    prereg: ((await sb('preregistrations?status=eq.pending&select=id')) || []).length };
 };
 
 /* ── provider applications ── */
@@ -67,6 +69,10 @@ A['provider.compliance'] = async (_a, { providerId, reason }) => {
   await patch(`providers?id=eq.${q(providerId)}`, { status: 'needs_compliance' });
   await notify(prov.user_id, 'Approval on hold', `Your application is on hold:\n\n${reason}\n\nResolve this and contact support so approval can continue.`, 'warning');
 };
+
+/* ── pre-registration ── */
+A['prereg.list'] = Pre.list; A['prereg.approve'] = Pre.approve; A['prereg.reject'] = Pre.reject;
+A['prereg.discard'] = Pre.discard; A['prereg.retry'] = Pre.retry; A['prereg.activate'] = Pre.activate;
 
 /* ── providers / elite ── */
 A['providers.list'] = async (_a, { status, elite }) => {
@@ -222,7 +228,7 @@ A['boost.reject'] = async (_a, { id, reason }) => {
 A['featured.remove'] = async (_a, { id }) => patch(`providers?id=eq.${q(id)}`, { is_featured: false, featured_impressions: 0, featured_quota: 0, featured_status: null, featured_notice: null });
 
 /* ── settings ── */
-const KEYS = ['otp_enabled', 'otp_test_code', 'ad_actions_per_popup', 'ad_min_minutes', 'ad_skip_seconds', 'inline_ad_interval', 'suspension_days', 'featured_impression_quota', 'fraud_point_limit', 'featured_pool_limit', 'featured_renew_points', 'featured_boost_price'];
+const KEYS = ['prereg_enabled', 'otp_enabled', 'otp_test_code', 'ad_actions_per_popup', 'ad_min_minutes', 'ad_skip_seconds', 'inline_ad_interval', 'suspension_days', 'featured_impression_quota', 'fraud_point_limit', 'featured_pool_limit', 'featured_renew_points', 'featured_boost_price'];
 A['settings.get'] = async () => { const s = await settings(); return Object.fromEntries(KEYS.map((k) => [k, s[k] ?? ''])); };
 A['settings.set'] = async (_a, { key, value }) => {
   if (!KEYS.includes(key)) throw httpError(400, 'Unknown setting.');

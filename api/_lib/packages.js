@@ -3,6 +3,7 @@ import { settings } from './settings.js';
 
 export const PERIOD_DAYS = { month: 30, '3month': 90, '6month': 180, year: 365, lifetime: null };
 export const FREE = { regular: 'regular-free', provider: 'provider-free' };
+export const PREREG_PLAN = { regular: 'fixia-early-birds', provider: 'fixia-vip' };
 const DAY = 86400000, PH = 8 * 3600000;
 // Midnight in Manila (+ n days), as an ISO timestamp.
 export const phMidnight = (n = 0) => new Date(Math.floor((Date.now() + PH) / DAY) * DAY - PH + n * DAY).toISOString();
@@ -13,7 +14,7 @@ export function calcUpgrade(user, cur, next) {
   const end = user.subscription_end ? new Date(user.subscription_end).getTime() : Date.now();
   const remainingDays = Math.max(0, Math.floor((end - Date.now()) / DAY));
   const curDays = PERIOD_DAYS[cur?.period] || 30;
-  const paidPlan = cur && cur.price > 0 && user.payment_method !== 'referral';   // no credit for plans redeemed with points
+  const paidPlan = cur && cur.price > 0 && !['referral', 'prereg'].includes(user.payment_method);   // no credit for plans redeemed with points
   const remainingValue = paidPlan ? +((remainingDays / curDays) * cur.price).toFixed(2) : 0;
   const newDays = PERIOD_DAYS[next.period] ?? null;
   const carryoverDays = newDays === null || !next.price ? 0 : Math.round(remainingValue / (next.price / newDays));
