@@ -19,7 +19,7 @@ export default route({
   'profile.get': A.profile, 'profile.update': A.updateProfile, 'password.change': A.changePassword, 'avatar.set': A.setAvatar, 'avatar.remove': A.removeAvatar,
   'plans.list': A.plans, 'upgrade.calc': A.upgradeCalc, 'upgrade.manual': A.upgradeManual,
   'pay.checkout': Pay.checkout, 'pay.verify': Pay.verify, 'boost.checkout': Pay.boostCheckout, 'boost.manual': Pay.boostManual,
-  'referral.redeem': R.redeem, 'featured.renew': A.featuredRenew,
+  'referral.redeem': R.redeem, 'referral.clear': R.clear, 'featured.renew': A.featuredRenew,
   'listings.mine': A.listingsMine, 'listings.save': A.listingSave, 'listings.toggle': A.listingToggle, 'listings.delete': A.listingDelete, 'reviews.mine': A.reviewsMine,
   'change.cooldown': A.changeCooldown, 'change.submit': A.changeSubmit, 'change.pending': A.changePending, 'change.verify': A.changeVerify, 'report.submit': A.reportSubmit,
   'push.key': A.pushKey, 'push.subscribe': A.pushSubscribe,

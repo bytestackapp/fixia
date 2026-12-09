@@ -37,7 +37,7 @@ export async function profile(user) {
   };
   return {
     account: { firstName: u.first_name, lastName: u.last_name, username: u.username, email: u.email, phone: u.phone || '', createdAt: u.created_at, subscriptionStart: u.subscription_start, subscriptionEnd: u.subscription_end, paymentStatus: u.payment_status, avatarUrl: u.avatar_url },
-    plan: pkg && { id: pkg.id, name: pkg.name, price: pkg.price, period: pkg.period, listingLimit: pkg.listing_limit, bookingLimit: pkg.booking_limit, adsFree: pkg.ads_free },
+    plan: pkg && { id: pkg.id, name: pkg.name, price: pkg.price, period: pkg.period, listingLimit: pkg.listing_limit, bookingLimit: pkg.booking_limit, adsFree: pkg.ads_free, features: pkg.features || [], popular: !!pkg.popular, badge_label: pkg.badge_label || '' },
     pendingUpgrade: pending && { packageId: pending.new_package_id, reference: pending.payment_reference },
     provider: prov && { id: prov.id, bizName: prov.biz_name, bizDesc: prov.biz_desc || '', status: prov.status, isElite: !!prov.is_elite, avgRating: prov.avg_rating, totalRatings: prov.total_ratings, region: prov.region_name, province: prov.province_name, city: prov.city_name, barangay: prov.barangay_name, street: prov.street_addr, featured },
     referral: ref,

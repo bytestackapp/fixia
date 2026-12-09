@@ -51,7 +51,7 @@ export default function Plan({ data }) {
   const { data: all } = useQuery({ queryKey: ['plans'], queryFn: () => call('plans.list'), staleTime: 300_000 });
   const [pick, setPick] = useState('');
   const end = data.account.subscriptionEnd, left = daysLeft(end);
-  const cur = (all?.items || []).find((p) => p.id === plan?.id) || (plan && { ...plan, features: [] });
+  const cur = plan && { ...plan, ...((all?.items || []).find((p) => p.id === plan.id) || {}) };
   const ups = (all?.items || []).filter((p) => p.price > (plan?.price || 0));
   const chosen = ups.find((p) => p.id === pick);
   const f = data.provider?.featured;
@@ -68,7 +68,7 @@ export default function Plan({ data }) {
             </span>
           </div>
         </div>
-        {cur && <PlanPicker plans={[cur]} value={cur.id} onChange={() => {}} name="current" />}
+        {cur && <PlanPicker plans={[cur]} value="" onChange={() => {}} name="current" />}
       </section>
 
       {pendingUpgrade ? (

@@ -18,11 +18,11 @@ export async function credit(referredId, points) {
 
 export async function stats(userId) {
   const u = (await sb(`users?id=eq.${q(userId)}&select=referral_points,referral_code&limit=1`))?.[0] || {};
-  const refs = (await sb(`referrals?referrer_id=eq.${q(userId)}&order=created_at.desc&limit=5`)) || [];
+  const refs = (await sb(`referrals?referrer_id=eq.${q(userId)}&hidden=eq.false&order=created_at.desc&limit=100`)) || [];
   const people = refs.length ? (await sb(`users?id=in.(${refs.map((r) => q(r.referred_id)).join(',')})&select=id,first_name,last_name,role`)) || [] : [];
   return {
     points: u.referral_points || 0, code: u.referral_code || null,
-    history: refs.map((r) => { const p = people.find((x) => x.id === r.referred_id); return { name: p ? `${p.first_name} ${p.last_name}` : '—', role: p?.role || '', status: r.status, points: r.points_awarded || 0 }; }),
+    history: refs.map((r) => { const p = people.find((x) => x.id === r.referred_id); return { name: p ? `${p.first_name} ${p.last_name}` : '—', role: p?.role || '', status: r.status, points: r.points_awarded || 0, createdAt: r.created_at }; }),
   };
 }
 
@@ -39,3 +39,10 @@ export async function redeem(user, { packageId }) {
   await applyPackage(u, pkg, days, { referral_points: u.referral_points - pkg.referral_points_required, payment_method: 'referral', payment_status: 'referral' });
   return { points: u.referral_points - pkg.referral_points_required, plan: pkg.name };
 }
+
+
+// "Clear" on the Referrals tab: hides the list. Rows stay so pending referrals can still be credited later.
+export async function clear(user) {
+  await sb(`referrals?referrer_id=eq.${q(user.id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { hidden: true } });
+}
+
