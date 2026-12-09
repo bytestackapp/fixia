@@ -37,6 +37,7 @@ android/capacitor-cordova-android-plugins
 
 # local-only helper scripts (never push)
 *.bat
+*.ps1
 
 # editors, logs, backups, misc
 .idea/
