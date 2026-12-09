@@ -43,7 +43,7 @@ export default function Prereg() {
         if (r.remaining <= 0 || (!r.activated && !r.failed.length)) break;
         toast(`Activated ${total}. ${r.remaining} left…`, 'info');
       }
-      toast(bad.length ? `Activated ${total}. ${bad.length} failed, see the Failed tab.` : `Done. ${total} accounts activated.`, bad.length ? 'warn' : 'ok');
+      toast(bad.length ? `Activated ${total}. ${bad.length} failed. First error: ${bad[0]}` : `Done. ${total} accounts activated.`, bad.length ? 'error' : 'ok');
     } catch (e) { toast(e.message, 'error'); }
     setBusy(false); qc.invalidateQueries({ queryKey: ['adm'] });
   }
@@ -66,7 +66,7 @@ export default function Prereg() {
           ['Invited by', (r) => r.referrer || '—'],
           ['Signed up', (r) => fdate(r.created_at)],
           ['', (r) => <Menu items={[
-            r.role === 'provider' && { icon: Eye, label: 'Review details', onClick: () => setView(r) },
+            { icon: Eye, label: 'Review details', onClick: () => setView(r) },
             r.status === 'pending' && { icon: Check, label: 'Pre-approve', onClick: () => setAsk({ k: 'approve', r }) },
             r.status === 'pending' && { icon: X, label: 'Reject', danger: true, onClick: () => setAsk({ k: 'reject', r }) },
             r.status === 'failed' && { icon: RotateCcw, label: 'Retry', onClick: () => retry.mutate({ id: r.id }) },
@@ -75,7 +75,7 @@ export default function Prereg() {
         ]} />
       )}</Load>
 
-      <Dialog open={!!view} onClose={() => setView(null)} title={view?.data?.bizName} wide>
+      <Dialog open={!!view} onClose={() => setView(null)} title={view?.data?.bizName || `${view?.first_name || ''} ${view?.last_name || ''}`} wide>
         {view && <><Detail rows={[['Owner', `${view.first_name} ${view.last_name}`], ['Email', view.email], ['Phone', view.phone], ['Address', [view.data?.streetAddr, view.data?.brgyName, view.data?.cityName, view.data?.provName].filter(Boolean).join(', ')], ['ID type', view.data?.idType], ['Invited by', view.referrer], ['Error', view.data?.error]]} />
           {view.id_file_url ? <a href={view.id_file_url} target="_blank" rel="noreferrer"><img className="idphoto" src={view.id_file_url} alt="Government ID" /></a> : <p className="muted">No ID on file.</p>}
           <div className="dlg__actions"><button className="btn btn--secondary" onClick={() => setView(null)}>Close</button></div></>}

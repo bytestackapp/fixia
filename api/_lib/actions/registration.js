@@ -55,7 +55,7 @@ export const baseUser = async (d, role) => ({
 export async function linkReferral(newUser, code) {
   if (!code) return;
   const ref = (await sb(`users?referral_code=eq.${q(code)}&select=id&limit=1`))?.[0];
-  if (ref) await sb('referrals', { method: 'POST', prefer: 'return=minimal', body: { referrer_id: ref.id, referred_id: newUser.id, points: 0, status: 'pending' } });
+  if (ref) await sb('referrals', { method: 'POST', prefer: 'return=minimal', body: { referrer_id: ref.id, referred_id: newUser.id, status: 'pending' } });
 }
 const session = async (user) => {
   const sid = crypto.randomUUID();
