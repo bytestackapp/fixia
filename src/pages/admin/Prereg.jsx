@@ -81,8 +81,8 @@ export default function Prereg() {
           <div className="dlg__actions"><button className="btn btn--secondary" onClick={() => setView(null)}>Close</button></div></>}
       </Dialog>
 
-      <Confirm open={ask?.k === 'approve'} title={`Pre-approve ${ask?.r.data?.bizName}?`} confirmLabel="Pre-approve" busy={approve.isPending} onClose={close} onConfirm={() => approve.mutate({ id: ask.r.id }, { onSuccess: close })}>The ID photo is deleted right away. The account is created on launch day.</Confirm>
-      <Prompt open={ask?.k === 'reject'} title={`Reject ${ask?.r.data?.bizName}?`} label="Reason (sent to the provider)" danger confirmLabel="Reject" busy={reject.isPending} onClose={close} onSubmit={(v) => reject.mutate({ id: ask.r.id, reason: v }, { onSuccess: close })}><p className="muted small">The ID and photo are deleted and the spot is removed.</p></Prompt>
+      <Confirm open={ask?.k === 'approve'} title={`Pre-approve ${ask?.r?.data?.bizName}?`} confirmLabel="Pre-approve" busy={approve.isPending} onClose={close} onConfirm={() => approve.mutate({ id: ask.r.id }, { onSuccess: close })}>The ID photo is deleted right away. The account is created on launch day.</Confirm>
+      <Prompt open={ask?.k === 'reject'} title={`Reject ${ask?.r?.data?.bizName}?`} label="Reason (sent to the provider)" danger confirmLabel="Reject" busy={reject.isPending} onClose={close} onSubmit={(v) => reject.mutate({ id: ask.r.id, reason: v }, { onSuccess: close })}><p className="muted small">The ID and photo are deleted and the spot is removed.</p></Prompt>
       <Confirm open={ask?.k === 'drop'} title="Delete this pre-registration?" confirmLabel="Delete" danger busy={drop.isPending} onClose={close} onConfirm={() => drop.mutate({ id: ask.r.id }, { onSuccess: close })}>This person loses their reserved spot.</Confirm>
       <Confirm open={ask?.k === 'launch'} title={`Activate ${c.approved || 0} accounts?`} confirmLabel="Activate all" onClose={close} onConfirm={launch}>Real accounts are created, VIP starts today, and everyone gets a welcome email. Keep this page open until it finishes.</Confirm>
     </>
