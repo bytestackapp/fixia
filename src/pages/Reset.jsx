@@ -27,7 +27,7 @@ export default function Reset() {
       <div className="login__form">
         <h1>New password</h1>
         {state === 'checking' && <div className="skeleton" style={{ height: 46 }} />}
-        {state === 'invalid' && <div className="state-box"><span className="state-icon tone--danger"><CircleX size={28} aria-hidden="true" /></span><p className="muted">This link is invalid, already used, or older than 1 hour.</p><Link className="btn btn--primary" to="/forgot">Get a new link</Link></div>}
+        {state === 'invalid' && <div className="state-box"><span className="state-icon tone--danger"><CircleX size={28} aria-hidden="true" /></span><p className="muted">This link is invalid, already used, or older than 15 minutes.</p><Link className="btn btn--primary" to="/forgot">Get a new link</Link></div>}
         {state === 'done' && <div className="state-box"><span className="state-icon tone--ok"><CircleCheck size={28} aria-hidden="true" /></span><p className="muted">Your password has been updated.</p><Link className="btn btn--primary" to="/login">Sign in</Link></div>}
         {state === 'ok' && (
           <form className="stack" onSubmit={submit} noValidate>

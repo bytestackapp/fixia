@@ -181,25 +181,33 @@ export async function otpVerify(_u, { email, code }) {
 
 /* ── password reset ── */
 export async function resetRequest(_u, { email }) {
-  const u = (await sb(`users?email=eq.${encodeURIComponent(String(email || '').trim().toLowerCase())}&select=id,first_name,last_name,email&limit=1`))?.[0];
+  const u = (await sb(`users?email=eq.${encodeURIComponent(String(email || '').trim().toLowerCase())}&select=id,first_name,last_name,email,last_password_reset_at&limit=1`))?.[0];
   if (u) {
-    const fresh = await sb(`password_resets?user_id=eq.${q(u.id)}&used=eq.false&expires_at=gt.${new Date(Date.now() + 59 * 60000).toISOString()}&select=id&limit=1`);
-    if (!fresh?.length) {
-      const raw = crypto.randomBytes(32).toString('hex');
-      await sb('password_resets', { method: 'POST', prefer: 'return=minimal', body: { user_id: u.id, token: sha(raw), expires_at: new Date(Date.now() + 3600000).toISOString(), used: false } });
-      mail('reset_password', { fullName: `${u.first_name} ${u.last_name}`, email: u.email, token: raw });
+    const DAY = 86400000, COOLDOWN_DAYS = 60;      // change 60 to 30 for once a month
+    const last = u.last_password_reset_at ? new Date(u.last_password_reset_at).getTime() : 0;
+    if (last && Date.now() - last < COOLDOWN_DAYS * DAY) {
+      const when = new Date(last + COOLDOWN_DAYS * DAY).toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Manila' });
+      throw httpError(429, `You already reset your password recently. You can reset it again on ${when}.`);
     }
+    const fresh = await sb(`password_resets?user_id=eq.${q(u.id)}&used=eq.false&expires_at=gt.${new Date(Date.now() + 14 * 60000).toISOString()}&select=id&limit=1`);
+    if (fresh?.length) throw httpError(429, 'A reset link was just sent. Please check your email or wait a minute.');
+    const hour = (await sb(`password_resets?user_id=eq.${q(u.id)}&expires_at=gt.${new Date(Date.now() - 45 * 60000).toISOString()}&select=id&limit=10`)) || [];
+    if (hour.length >= 3) throw httpError(429, 'Too many requests. You can request a new reset link after 1 hour.');
+    const raw = crypto.randomBytes(32).toString('hex');
+    await sb('password_resets', { method: 'POST', prefer: 'return=minimal', body: { user_id: u.id, token: sha(raw), expires_at: new Date(Date.now() + 900000).toISOString(), used: false } });
+    mail('reset_password', { fullName: `${u.first_name} ${u.last_name}`, email: u.email, token: raw });
   }
-  return { ok: true };       // same answer whether or not the email exists
+  return { ok: true };
 }
+
 const findToken = async (t) => (await sb(`password_resets?token=eq.${sha(String(t || ''))}&used=eq.false&expires_at=gt.${new Date().toISOString()}&limit=1`))?.[0];
 export const resetValidate = async (_u, { token }) => ({ valid: !!(await findToken(token)) });
 export async function resetConfirm(_u, { token, password }) {
   const rec = await findToken(token);
   if (!rec) throw httpError(400, 'This reset link is invalid or has expired.');
   if (typeof password !== 'string' || password.length < 8 || password.length > 128) throw httpError(400, 'Password must be 8–128 characters.');
-  await sb(`users?id=eq.${q(rec.user_id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { password_hash: await bcrypt.hash(password, 12), session_token: null } });
-  await sb(`password_resets?id=eq.${q(rec.id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { used: true } });
+  await sb(`users?id=eq.${q(rec.user_id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { password_hash: await bcrypt.hash(password, 12), session_token: null, last_password_reset_at: new Date().toISOString() } });
+  await sb(`password_resets?user_id=eq.${q(rec.user_id)}&used=eq.false`, { method: 'PATCH', prefer: 'return=minimal', body: { used: true } });
   return { ok: true };
 }
 

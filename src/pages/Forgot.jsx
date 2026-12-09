@@ -23,7 +23,7 @@ export default function Forgot() {
       <form className="login__form" onSubmit={submit} noValidate>
         <h1>Reset password</h1>
         {sent ? (
-          <div className="state-box"><span className="state-icon tone--ok"><MailCheck size={28} aria-hidden="true" /></span><p className="muted">Check your inbox. The link works for 1 hour.</p></div>
+          <div className="state-box"><span className="state-icon tone--ok"><MailCheck size={28} aria-hidden="true" /></span><p className="muted">Check your inbox. The link works for 15 minutes.</p></div>
         ) : (
           <>
             <p className="muted" style={{ textAlign: 'center' }}>Enter your registered email and we'll send a reset link.</p>
