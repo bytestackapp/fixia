@@ -60,7 +60,9 @@ function PreregDone({ code }) {
       </div>
       <div className="banner banner--warn">
         <h3>Save your invite link now</h3>
-        <p className="small">Share it with friends. You earn referral points when they join. You will not be able to see this link again until launch day, so copy it and keep it safe. We also sent a copy to your email.</p>
+        <p className="small">Share your invite link with friends. <b>Earn 3 referral points for every provider you invite</b> once their application is approved.</p>
+        <p className="small">After launch, you can redeem your referral points for a plan upgrade.</p>
+        <p className="small">Your invite link will only be available again on launch day. Copy and save it now. We've also sent a copy to your email.</p>
         <div className="linkbox">
           <code title={link}>{link}</code>
           <button type="button" className="iconbtn iconbtn--sm" aria-label="Copy link" onClick={copy}>{copied ? <Check size={16} /> : <Copy size={16} />}</button>
