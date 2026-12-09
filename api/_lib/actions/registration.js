@@ -195,7 +195,10 @@ export async function resetRequest(_u, { email }) {
     if (hour.length >= 3) throw httpError(429, 'Too many requests. You can request a new reset link after 1 hour.');
     const raw = crypto.randomBytes(32).toString('hex');
     await sb('password_resets', { method: 'POST', prefer: 'return=minimal', body: { user_id: u.id, token: sha(raw), expires_at: new Date(Date.now() + 900000).toISOString(), used: false } });
-    mail('reset_password', { fullName: `${u.first_name} ${u.last_name}`, email: u.email, token: raw });
+    if (!(await mail('reset_password', { fullName: `${u.first_name} ${u.last_name}`, email: u.email, token: raw }))) {
+      await sb(`password_resets?token=eq.${sha(raw)}`, { method: 'DELETE', prefer: 'return=minimal' }).catch(() => {});
+      throw httpError(502, 'We could not send the email. Please try again in a moment.');
+    }
   }
   return { ok: true };
 }

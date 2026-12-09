@@ -2,7 +2,7 @@ import nodemailer from 'nodemailer';
 const OWNER = process.env.GMAIL_USER;
 const APP = () => process.env.APP_URL || 'https://gofixia.vercel.app';
 let tx;
-const transport = () => (tx ||= nodemailer.createTransport({ service: 'gmail', auth: { user: OWNER, pass: process.env.GMAIL_PASS } }));
+const transport = () => (tx ||= nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user: OWNER, pass: process.env.GMAIL_PASS }, connectionTimeout: 10000, greetingTimeout: 10000, socketTimeout: 20000 }));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const wrap = (heading, body, cta) => `<!doctype html><html><body style="margin:0;background:#F4F5F6;font-family:Arial,Helvetica,sans-serif;color:#12161C">
@@ -40,10 +40,18 @@ T.vip_welcome = (d) => [d.email, 'Fixia is live - your VIP pass is active', wrap
 
 // Never throws: mail trouble must not break sign-up or payments.
 export async function mail(type, data) {
-  try {
-    const [to, subject, html] = T[type](data);
-    await transport().sendMail({ from: `"Fixia" <${OWNER}>`, to, subject, html });
-    return true;
-  } catch (e) { console.error(`[mail:${type}]`, e.message); return false; }
+  let msg;
+  try { msg = T[type](data); } catch (e) { console.error(`[mail:${type}]`, e.message); return false; }
+  const [to, subject, html] = msg;
+  for (let i = 0; i < 2; i++) {
+    try {
+      await transport().sendMail({ from: `"Fixia" <${OWNER}>`, to, subject, html });
+      return true;
+    } catch (e) {
+      console.error(`[mail:${type}] try ${i + 1}`, e.message);
+      tx = null;   // drop the connection so the retry starts fresh
+    }
+  }
+  return false;
 }
 export const ownerEmail = OWNER;
