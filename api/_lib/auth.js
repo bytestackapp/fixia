@@ -34,7 +34,7 @@ export async function requireUser(req, roles) {
   const rows = await sb(`users?id=eq.${q(data.sub)}&select=id,role,status,session_token,first_name,last_name,username,email,phone,avatar_url,package_id,package_name,ads_free,subscription_start,subscription_end,payment_status,payment_method,created_at,force_logout&limit=1`);
   const user = rows?.[0];
   if (!user) throw httpError(401, 'Please sign in again.');
-  if (user.session_token !== data.sid) throw httpError(401, 'You were signed out because this account was opened on another device.');
+  if (user.session_token !== data.sid) throw httpError(401, user.session_token === 'signed_out:password' ? 'Your password was changed. Please sign in again with your new password.' : 'You were signed out because this account was opened on another device.');
   if (user.status === 'suspended') throw httpError(403, 'This account is suspended.');
   if (roles && !roles.includes(user.role)) throw httpError(403, 'You do not have access to this.');
   return user;

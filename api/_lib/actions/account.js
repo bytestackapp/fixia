@@ -66,7 +66,7 @@ export async function changePassword(user, { current, next }) {
   if (typeof next !== 'string' || next.length < 8 || next.length > 128) throw httpError(400, 'New password must be 8–128 characters.');
   const u = (await sb(`users?id=eq.${q(user.id)}&select=password_hash&limit=1`))?.[0];
   if (!(await bcrypt.compare(String(current || ''), u.password_hash))) throw httpError(400, 'Your current password is not correct.');
-  await sb(`users?id=eq.${q(user.id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { password_hash: await bcrypt.hash(next, 12), session_token: crypto.randomUUID() } });
+  await sb(`users?id=eq.${q(user.id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { password_hash: await bcrypt.hash(next, 12) } });
 }
 
 export async function setAvatar(user, { dataUrl }) {

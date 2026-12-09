@@ -206,7 +206,7 @@ export async function resetConfirm(_u, { token, password }) {
   const rec = await findToken(token);
   if (!rec) throw httpError(400, 'This reset link is invalid or has expired.');
   if (typeof password !== 'string' || password.length < 8 || password.length > 128) throw httpError(400, 'Password must be 8–128 characters.');
-  await sb(`users?id=eq.${q(rec.user_id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { password_hash: await bcrypt.hash(password, 12), session_token: null, last_password_reset_at: new Date().toISOString() } });
+  await sb(`users?id=eq.${q(rec.user_id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { password_hash: await bcrypt.hash(password, 12), session_token: 'signed_out:password', last_password_reset_at: new Date().toISOString() } });
   await sb(`password_resets?user_id=eq.${q(rec.user_id)}&used=eq.false`, { method: 'PATCH', prefer: 'return=minimal', body: { used: true } });
   return { ok: true };
 }

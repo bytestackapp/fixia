@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, getToken, setToken } from './api.js';
 import { DEMO, DEMO_USER, MAIN_URL } from './demo.js';
@@ -11,6 +11,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(DEMO ? DEMO_USER : null);
   const [ready, setReady] = useState(DEMO || !getToken());
   const [notice, setNotice] = useState('');
+  const leaving = useRef(false);
 
   const clear = useCallback((msg = '') => { setToken(null); setUser(null); setNotice(msg); qc.clear(); }, [qc]);
 
@@ -21,7 +22,7 @@ export function AuthProvider({ children }) {
 
   // any request answered "401" (signed in elsewhere, suspended…) ends the session everywhere in the app
   useEffect(() => {
-    const on = (e) => clear(e.detail || 'Please sign in again.');
+    const on = (e) => { if (leaving.current) return; clear(e.detail || 'Please sign in again.'); };
     window.addEventListener('fixia:signed-out', on);
     return () => window.removeEventListener('fixia:signed-out', on);
   }, [clear]);
@@ -29,9 +30,12 @@ export function AuthProvider({ children }) {
   const adopt = useCallback((token, u) => { setToken(token); setUser(u); setNotice(''); }, []);
   const login = useCallback(async (identifier, password) => { const d = await api('auth', { action: 'login', identifier, password }); adopt(d.token, d.user); return d.user; }, [adopt]);
   const refresh = useCallback(() => api('auth', { action: 'me' }).then((d) => setUser(d.user)), []);
-  const logout = useCallback(async () => {
+  const logout = useCallback(async (reason) => {
     if (DEMO) { try { sessionStorage.removeItem('fixia.demo'); } catch { /* ignore */ } window.location.href = MAIN_URL || '/'; return; }
-    try { await api('auth', { action: 'logout' }); } catch { /* local sign-out is enough */ } clear();
+    leaving.current = true;
+    try { await api('auth', { action: 'logout', reason: reason === 'password' ? 'password' : undefined }); } catch { /* local sign-out is enough */ }
+    clear();
+    leaving.current = false;
   }, [clear]);
 
   return <Ctx.Provider value={{ user, ready, notice, login, adopt, refresh, logout }}>{children}</Ctx.Provider>;
