@@ -75,12 +75,31 @@ function PreregDone({ code }) {
 
 export function SignupChoice() {
   const [sp] = useSearchParams();
+  const nav = useNavigate();
   const prereg = usePrereg();
+  const [pick, setPick] = useState(null);          // 'customer' | 'provider' | null
+  const [code, setCode] = useState('');
   useEffect(() => { const r = sp.get('ref'); if (r) localStorage.setItem('fixia.ref', r); }, [sp]);
+
+  function choose(kind) {
+    setCode(localStorage.getItem('fixia.ref') || sp.get('ref') || '');   // pre-filled when opened from an invite link
+    setPick(kind);
+  }
+  function next() {
+    const c = code.trim().toUpperCase();
+    if (c) localStorage.setItem('fixia.ref', c); else localStorage.removeItem('fixia.ref');
+    const to = pick; setPick(null); nav(`/signup/${to}`);
+  }
+  function skip() {
+    localStorage.removeItem('fixia.ref');
+    const to = pick; setPick(null); nav(`/signup/${to}`);
+  }
+  const card = { width: '100%', textAlign: 'left', font: 'inherit', cursor: 'pointer' };
+
   return (
     <Page>
       <div className="logo-wrap"><Logo /><p className="logo-sub">Choose the account type that fits you</p></div>
-      <Link to="/signup/customer" className="type-card">
+      <button type="button" className="type-card" style={card} onClick={() => choose('customer')}>
         <span className="type-card__icon type-card__icon--a"><Search size={24} aria-hidden="true" /></span>
         <span className="type-card__body">
           <span className="type-card__title">Find Services</span>
@@ -88,8 +107,8 @@ export function SignupChoice() {
           <span className="perks"><Perk>Free and easy sign-up</Perk><Perk>Browse verified providers near you</Perk><Perk>Read ratings and real customer reviews</Perk></span>
         </span>
         <ChevronRight size={18} className="type-card__arrow" aria-hidden="true" />
-      </Link>
-      <Link to="/signup/provider" className="type-card">
+      </button>
+      <button type="button" className="type-card" style={card} onClick={() => choose('provider')}>
         <span className="type-card__icon type-card__icon--b"><Wrench size={24} aria-hidden="true" /></span>
         <span className="type-card__body">
           <span className="type-card__title">Offer Services</span>
@@ -97,8 +116,20 @@ export function SignupChoice() {
           <span className="perks"><Perk>Create your service listing in minutes</Perk><Perk>Get discovered by nearby clients</Perk><Perk>Build trust through ratings and reviews</Perk></span>
         </span>
         <ChevronRight size={18} className="type-card__arrow" aria-hidden="true" />
-      </Link>
+      </button>
       <p className="small muted" style={{ textAlign: 'center' }}>Already have an account? <Link to="/login">Sign in</Link></p>
+
+      <Dialog open={!!pick} onClose={() => setPick(null)} title="Have an invite code?">
+        <form className="stack" noValidate onSubmit={(e) => { e.preventDefault(); next(); }}>
+          <p className="muted small">If a friend invited you, enter their invite code. You can skip this.</p>
+          <Field label="Invite code" placeholder="Enter invite code" autoCapitalize="characters" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
+          <div className="vf-actions">
+            <Button type="submit">Next</Button>
+            <Button type="button" variant="secondary" onClick={skip}>Skip</Button>
+          </div>
+          <p className="small muted" style={{ textAlign: 'center' }}>Already have an account? <Link to="/login">Sign in</Link></p>
+        </form>
+      </Dialog>
     </Page>
   );
 }
