@@ -128,3 +128,7 @@
 @keyframes promoGlow { 0%, 100% { box-shadow: 0 8px 20px rgba(242, 98, 43, .3); } 50% { box-shadow: 0 10px 28px rgba(242, 98, 43, .55); } }
 @keyframes promoShine { 0% { left: -60%; } 60%, 100% { left: 130%; } }
 @media (prefers-reduced-motion: reduce) { .lc-promo, .lc-promo::after { animation: none; } }
+
+/* "Sign in" link inside pop-ups (same look as the sign-up pages) */
+.dlg .small a { color: var(--brand); font-weight: 700; text-decoration: none; }
+.dlg .small a:hover { text-decoration: underline; }

@@ -121,7 +121,7 @@ export function SignupChoice() {
 
       <Dialog open={!!pick} onClose={() => setPick(null)} title="Have an invite code?">
         <form className="stack" noValidate onSubmit={(e) => { e.preventDefault(); next(); }}>
-          <p className="muted small">If a friend invited you, enter their invite code. You can skip this.</p>
+          <p className="muted small">If a friend invited you, enter their invite code. Otherwise, you can skip this step.</p>
           <Field label="Invite code" placeholder="Enter invite code" autoCapitalize="characters" autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} />
           <div className="vf-actions">
             <Button type="submit">Next</Button>
