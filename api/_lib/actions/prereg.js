@@ -10,7 +10,7 @@ import { getPackage, applyPackage, notify, PERIOD_DAYS, PREREG_PLAN } from '../p
 import { checkAccount, checkUnique, requireProof, baseUser, linkReferral } from './registration.js';
 
 const APP = () => process.env.APP_URL || 'https://gofixia.vercel.app';
-const REFERRAL_POINTS = 1;   // points the inviter earns per invited provider, paid when the admin pre-approves that provider
+const REFERRAL_POINTS = 3;   // points the inviter earns per invited provider, paid when the admin pre-approves that provider
 const patch = (path, body) => sb(path, { method: 'PATCH', prefer: 'return=minimal', body });
 const COLS = 'id,role,status,email,username,phone,first_name,last_name,referral_code,referred_by,user_id,data,id_file_url,avatar_url,created_at';
 const get = async (id) => {
@@ -114,6 +114,7 @@ export async function retry(_a, { id }) {
 
 /* ── launch day: creates the real accounts, 10 at a time (the admin page repeats until none are left) ── */
 async function linkOnce(user, code, paid) {
+  if (!paid) return;   // invited customers earn no points, so no referral is recorded
   const had = await sb(`referrals?referred_id=eq.${q(user.id)}&select=id&limit=1`);
   if (!had?.length) await linkReferral(user, code);
   if (paid) await patch(`referrals?referred_id=eq.${q(user.id)}&status=eq.pending`, { status: 'credited', points_awarded: REFERRAL_POINTS, credited_at: new Date().toISOString() });

@@ -153,7 +153,7 @@ export async function createPaidAccount(d, role, pkg, pay) {
   }
   const user = await insertRegular(d);
   await applyPackage(user, pkg, days, extra);
-  await credit(user.id, 3).catch(() => {});
+  await credit(user.id, 1).catch(() => {});
   return user;
 }
 

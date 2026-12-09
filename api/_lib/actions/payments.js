@@ -155,7 +155,7 @@ export async function verify(user, { method, ref, packageId }) {
   if (!finishing && pkg.price <= (cur?.price || 0)) throw httpError(400, 'This plan is not an upgrade.');
   const days = finishing ? PERIOD_DAYS[pkg.period] ?? null : calcUpgrade(u, cur, pkg).totalDays;
   await applyPackage(u, pkg, days, { payment_method: method, payment_reference: txn, payment_amount: String(amount), payment_status: 'verified' });
-  if (user.role === 'regular') await credit(user.id, 3).catch(() => {});
+  if (user.role === 'regular') await credit(user.id, 1).catch(() => {});
   mail('payment_notify', { fullName: `${u.first_name} ${u.last_name}`, email: u.email, package: pkg.name, method, reference: txn, amount: `₱${amount}`, verified: true });
   return { plan: pkg.name, txn, amount };
 }

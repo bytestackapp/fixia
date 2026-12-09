@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Copy, Check, User, UserStar, Wrench } from 'lucide-react';
+import { Copy, Check, UserStar, Wrench } from 'lucide-react';
 import { call } from '../../lib/api.js';
 import { useAuth } from '../../lib/auth.jsx';
 import { useAct } from '../../lib/queries.js';
@@ -32,9 +32,8 @@ export default function Referral({ data }) {
       <section className="stack"><h2>How to earn points</h2>
         <p className="muted small">Share your link. You earn points when the people you invite do one of these:</p>
         <ul className="earn">
-          <li><span className="earn__icon tone--blue"><User size={20} aria-hidden="true" /></span><span className="earn__text"><b>Customer on Free plan</b><span>After their first completed booking</span></span><span className="earn__pts num">+1 pt</span></li>
-          <li><span className="earn__icon tone--ok"><UserStar size={20} aria-hidden="true" /></span><span className="earn__text"><b>Customer on a paid plan</b><span>After their payment is successful</span></span><span className="earn__pts num">+3 pts</span></li>
-          <li><span className="earn__icon tone--brand"><Wrench size={20} aria-hidden="true" /></span><span className="earn__text"><b>Provider on a paid plan</b><span>After their account is approved</span></span><span className="earn__pts num">+5 pts</span></li>
+          <li><span className="earn__icon tone--ok"><UserStar size={20} aria-hidden="true" /></span><span className="earn__text"><b>Customer on a paid plan</b><span>After their payment is successful</span></span><span className="earn__pts num">+1 pt</span></li>
+          <li><span className="earn__icon tone--brand"><Wrench size={20} aria-hidden="true" /></span><span className="earn__text"><b>Provider on a paid plan</b><span>After their account is approved</span></span><span className="earn__pts num">+3 pts</span></li>
         </ul>
       </section>
       <section className="stack"><h2>Redeem points ({r.points} point{r.points === 1 ? '' : 's'})</h2>

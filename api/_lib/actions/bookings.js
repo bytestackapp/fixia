@@ -114,12 +114,6 @@ export async function complete(user, { id, stars, comment, anonymous }, req) {
     await patch(id, update);
   }
   pushTo(prov?.user_id, { title: n ? `New ${n}-star rating` : 'Job confirmed complete', url: '/bookings' });
-  // first finished job by a free member pays the referrer 1 point
-  const booker = (await sb(`users?id=eq.${q(inq.regular_user_id)}&select=payment_status&limit=1`))?.[0];
-  if (!booker?.payment_status || booker.payment_status === 'free') {
-    const done = (await sb(`inquiries?regular_user_id=eq.${q(inq.regular_user_id)}&status=eq.completed&select=id`)) || [];
-    if (done.length === 1) await credit(inq.regular_user_id, 1).catch(() => {});
-  }
 }
 
 /* ── notifications are derived from bookings ── */

@@ -51,7 +51,7 @@ A['provider.approve'] = async (_a, { providerId }) => {
   const paidPlan = !!pkg && pkg.price > 0;
   if (paidPlan && !u.subscription_end) await applyPackage(u, pkg, PERIOD_DAYS[pkg.period] ?? null, { payment_status: 'verified' });
   await notify(prov.user_id, 'Application approved', 'Congratulations! Your provider account is approved.\n\nIMPORTANT: customers can only find you after you add at least one service. Without a service, you will not appear in search.\n\nTap "Add services" to add your first service now.', 'welcome');
-  if (paidPlan || ['verified', 'paid'].includes(u.payment_status)) await credit(prov.user_id, 5).catch(() => {});
+  if (paidPlan || ['verified', 'paid'].includes(u.payment_status)) await credit(prov.user_id, 3).catch(() => {});
   mail('provider_approved', { email: u.email, fullName: `${u.first_name} ${u.last_name}`, bizName: prov.biz_name });
 };
 A['provider.reject'] = async (_a, { providerId, reason }) => {
@@ -366,7 +366,7 @@ A['upgrade.approve'] = async (_a, { id }) => {
   await applyPackage(u, pkg, base === null ? null : base + (r.carryover_days || 0), { payment_method: r.payment_method, payment_reference: r.payment_reference, payment_amount: r.payment_amount, payment_status: 'verified' });
   await notify(r.user_id, 'Upgrade approved', `Your upgrade to ${pkg.name} is active. Unused time from your old plan was added.`, 'success');
   await patch(`upgrade_requests?id=eq.${q(id)}`, { status: 'approved', archived_at: new Date().toISOString(), archive_reason: 'approved_by_admin' });
-  if (u.role === 'regular') await credit(u.id, 3).catch(() => {});
+  if (u.role === 'regular') await credit(u.id, 1).catch(() => {});
 };
 A['upgrade.reject'] = async (_a, { id, reason }) => {
   const r = need((await sb(`upgrade_requests?id=eq.${q(id)}&limit=1`))?.[0], 'Request not found.');
