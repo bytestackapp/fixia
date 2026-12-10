@@ -1,14 +1,24 @@
-import { useRef, useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Trash2, FileText } from 'lucide-react';
 
-const W = 88;   // width of the delete area
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const MIN_ANIM = 1100;   // the "throwing into the bin" animation plays at least this long (ms)
 
-/* Swipe the card to the left to show a delete button. Tap the card to close it again. */
-export default function SwipeRow({ onDelete, label, children }) {
+/* Swipe left a long way and release to delete. A short swipe springs back and does nothing.
+   onDelete: async function that really deletes (throw an error to cancel and spring back).
+   onRemoved: called after the dissolve + slide-up animation has finished. */
+export default function SwipeRow({ onDelete, onRemoved, label, children }) {
   const [x, setX] = useState(0), [drag, setDrag] = useState(false);
-  const st = useRef(null), moved = useRef(false);
+  const [phase, setPhase] = useState('idle');          // idle | deleting | dissolve | collapse
+  const [h, setH] = useState(null);
+  const root = useRef(null), st = useRef(null), moved = useRef(false), live = useRef(true);
+  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
 
-  const down = (e) => { st.current = { sx: e.clientX, base: x }; moved.current = false; };
+  const width = () => root.current?.offsetWidth || 320;
+  const limit = () => Math.max(150, width() * 0.55);   // how far you must pull to delete
+  const armed = x <= -limit();
+
+  const down = (e) => { if (phase !== 'idle') return; st.current = { sx: e.clientX }; moved.current = false; };
   const move = (e) => {
     const s = st.current; if (!s) return;
     const dx = e.clientX - s.sx;
@@ -17,27 +27,47 @@ export default function SwipeRow({ onDelete, label, children }) {
       moved.current = true; setDrag(true);
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     }
-    setX(Math.max(-W - 24, Math.min(0, s.base + dx)));
+    setX(Math.max(-width(), Math.min(0, dx)));
   };
   const up = () => {
     if (!st.current) return;
     st.current = null; setDrag(false);
-    setX((v) => (v < -W / 2 ? -W : 0));
-  };
-  // a drag, or a tap while the delete area is open, must not open the item
-  const guard = (e) => {
-    if (moved.current || x < 0) {
-      e.preventDefault(); e.stopPropagation();
-      moved.current = false;
-      if (x < 0) setX(0);
-    }
+    if (x <= -limit()) run(); else setX(0);
   };
 
+  async function run() {
+    setPhase('deleting');
+    try { await Promise.all([onDelete(), wait(MIN_ANIM)]); }
+    catch { if (live.current) { setPhase('idle'); setX(0); } return; }
+    if (!live.current) return;
+    setPhase('dissolve'); await wait(380);
+    if (!live.current || !root.current) return;
+    setH(root.current.offsetHeight); await wait(40);
+    if (!live.current) return;
+    setPhase('collapse'); setH(0); await wait(340);
+    onRemoved?.();
+  }
+
+  // a drag must not open the item
+  const guard = (e) => { if (moved.current || phase !== 'idle') { e.preventDefault(); e.stopPropagation(); moved.current = false; } };
+
+  const cls = ['swipe', phase === 'dissolve' && 'is-dissolve', phase === 'collapse' && 'is-dissolve is-collapse'].filter(Boolean).join(' ');
+  const style = h === null ? undefined : { height: h, marginBottom: phase === 'collapse' ? -10 : 0 };
+
   return (
-    <div className={`swipe${x < 0 ? ' is-pulled' : ''}`}>
-      <button type="button" className="swipe__action" style={{ opacity: x < 0 ? 1 : 0 }} aria-label={label} onFocus={() => setX(-W)} onClick={() => { setX(0); onDelete(); }}>
-        <Trash2 size={22} aria-hidden="true" />
-      </button>
+    <div ref={root} className={cls} style={style}>
+      <div className="swipe__bin" style={{ opacity: x < 0 || phase !== 'idle' ? 1 : 0 }} aria-hidden={phase === 'idle' ? undefined : 'true'}>
+        <div className={`swipe__zone${drag ? ' is-drag' : ''}`} style={{ width: Math.abs(x) }}>
+          {phase === 'idle'
+            ? <span className={`swipe__icon${armed ? ' is-armed' : ''}`} role="img" aria-label={label}><Trash2 size={24} /></span>
+            : (
+              <span className="swipe__throw" role="status" aria-label="Deleting">
+                <FileText className="swipe__file" size={22} />
+                <Trash2 className="swipe__can" size={28} />
+              </span>
+            )}
+        </div>
+      </div>
       <div className={`swipe__front${drag ? ' is-drag' : ''}`} style={{ transform: `translateX(${x}px)` }}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onClickCapture={guard}>
         {children}

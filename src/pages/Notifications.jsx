@@ -1,9 +1,10 @@
 import { useNavigate } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BellRing, CircleCheck, BadgeCheck, CircleX, TriangleAlert, PartyPopper } from 'lucide-react';
 import { call } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
 import { useAct } from '../lib/queries.js';
+import { toast } from '../lib/toast.jsx';
 import { ago } from '../lib/format.js';
 import Button from '../components/ui/Button.jsx';
 import SwipeRow from '../components/SwipeRow.jsx';
@@ -26,16 +27,25 @@ const PROVIDER = {
 };
 
 export default function Notifications() {
-  const nav = useNavigate(); const { user } = useAuth();
+  const nav = useNavigate(); const { user } = useAuth(); const qc = useQueryClient();
   const map = user.role === 'provider' ? PROVIDER : CUSTOMER;
   const { data, error, isLoading, refetch } = useQuery({ queryKey: ['notifications'], queryFn: () => call('notifications.list') });
   const inv = { invalidate: ['notifications', 'counts', 'bookings'] };
   const read = useAct('notifications.read', inv), clear = useAct('notifications.clear', { ...inv, ok: 'Read updates cleared.' });
-  const dismiss = useAct('notifications.dismiss', { ...inv, ok: 'Update deleted.' });
   const items = (data?.items || []).filter((n) => map[n.status]);
+
+  async function removeOne(n) {
+    try { await call('notifications.dismiss', { id: n.id }); }
+    catch (e) { toast(e.message, 'error'); throw e; }
+  }
+  function removed(n) {
+    qc.setQueryData(['notifications'], (d) => d && { ...d, items: d.items.filter((x) => x.id !== n.id) });
+    ['notifications', 'counts', 'bookings'].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
+  }
+
   return (
     <>
-      <header className="page-head"><h1>Updates</h1><p>Changes to your bookings. Swipe an update to the left to delete it.</p></header>
+      <header className="page-head"><h1>Updates</h1><p>Changes to your bookings. Swipe an update far to the left to delete it.</p></header>
       <div className="cluster" style={{ marginBottom: 'var(--s4)' }}>
         <Button size="sm" variant="secondary" disabled={!items.some((n) => n.unread)} onClick={() => read.mutate({})}>Mark all read</Button>
         <Button size="sm" variant="secondary" disabled={!items.some((n) => !n.unread)} onClick={() => clear.mutate({})}>Clear read</Button>
@@ -46,7 +56,7 @@ export default function Notifications() {
             const [Icon, tone] = LOOK[n.status] || LOOK.pending;
             return (
               <li key={n.id}>
-                <SwipeRow label={`Delete update: ${map[n.status][0]}`} onDelete={() => dismiss.mutate({ id: n.id })}>
+                <SwipeRow label={`Delete update: ${map[n.status][0]}`} onDelete={() => removeOne(n)} onRemoved={() => removed(n)}>
                   <button className={`notif${n.unread ? ' notif--unread' : ''}`} onClick={() => { read.mutate({ id: n.id }); nav('/bookings'); }}>
                     <span className={`notif__icon tone--${tone}`}><Icon size={20} aria-hidden="true" /></span>
                     <span className="notif__body">
