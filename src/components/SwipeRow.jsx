@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Trash2, FileText } from 'lucide-react';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const MIN_ANIM = 1100;   // the "throwing into the bin" animation plays at least this long (ms)
+const MIN_ANIM = 500;   // the "throwing into the bin" animation plays at least this long (ms)
 const FILE_DELAYS = [0, -0.45, -0.9, -1.35];
 
 /* Swipe left a long way and release to delete. A short swipe springs back and does nothing.

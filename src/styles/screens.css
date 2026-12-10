@@ -511,7 +511,7 @@ img, svg, video, canvas { max-width: 100%; }
 /* delete animation: files march left to right into a breathing trash can */
 .swipe__throw { position: relative; width: 210px; height: 40px; }
 .swipe__file { position: absolute; left: 0; top: 50%; margin-top: -9px; opacity: 0; animation: fileMarch 1.8s linear infinite; }
-.swipe__can { position: absolute; left: 50%; top: 50%; margin: -14px 0 0 -14px; transform-origin: 50% 60%; animation: binGrow 1.8s linear forwards; }
+.swipe__can { position: absolute; left: 50%; top: 50%; margin: -14px 0 0 -14px; transform-origin: 50% 60%; animation: binGrow 1.1s linear forwards; }
 @keyframes fileMarch {
   0%   { transform: translateX(0) scale(1); opacity: 0; }
   10%  { opacity: 1; }
