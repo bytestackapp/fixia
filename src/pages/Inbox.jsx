@@ -8,7 +8,7 @@ import Avatar from '../components/Avatar.jsx';
 import ChatDialog from '../components/ChatDialog.jsx';
 import Button from '../components/ui/Button.jsx';
 import { Confirm } from '../components/ui/Dialog.jsx';
-import { RowsSkeleton, ErrorState, Empty } from '../components/States.jsx';]
+import { RowsSkeleton, ErrorState, Empty } from '../components/States.jsx';
 import SwipeRow from '../components/SwipeRow.jsx';
 
 export default function Inbox() {
