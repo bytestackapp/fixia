@@ -493,3 +493,9 @@ img, svg, video, canvas { max-width: 100%; }
 .demo-bar b { font-weight: 800; }
 .demo-bar__btn { flex: none; padding: 6px 14px; background: #fff; color: var(--brand-dark); border-radius: 999px; font-weight: 800; font-size: .75rem; text-decoration: none; white-space: nowrap; }
 @media (min-width: 900px) { .demo-bar { margin-left: var(--rail); } }
+
+/* ── swipe-to-delete rows (Messages) ── */
+.swipe { position: relative; overflow: hidden; border-radius: var(--r-md); }
+.swipe__action { position: absolute; top: 0; right: 0; bottom: 0; width: 88px; display: grid; place-items: center; background: var(--red); color: #fff; border: 0; cursor: pointer; transition: opacity .2s ease; }
+.swipe__front { position: relative; touch-action: pan-y; user-select: none; -webkit-user-select: none; transition: transform .28s cubic-bezier(.2, .8, .2, 1); will-change: transform; }
+.swipe__front.is-drag { transition: none; }
