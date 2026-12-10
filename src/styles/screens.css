@@ -537,3 +537,22 @@ img, svg, video, canvas { max-width: 100%; }
   85%  { transform: translate(34px, 2px) rotate(330deg) scale(.45); opacity: 1; }
   100% { transform: translate(37px, 6px) rotate(360deg) scale(.2); opacity: 0; }
 }
+
+/* delete animation: files march left to right into a breathing trash can */
+.swipe__throw { width: 210px; height: 40px; }
+.swipe__file { left: 0; top: 50%; margin-top: -9px; opacity: 0; animation: fileMarch 1.8s linear infinite; }
+@keyframes fileMarch {
+  0%   { transform: translateX(0) scale(1); opacity: 0; }
+  10%  { opacity: 1; }
+  70%  { transform: translateX(62px) scale(1); opacity: 1; }
+  100% { transform: translateX(86px) scale(.3); opacity: 0; }
+}
+.swipe__can { animation: binBreathe 1.9s ease-in-out infinite; transform-origin: 50% 60%; }
+@keyframes binBreathe {
+  0%     { transform: scale(1); }
+  20%    { transform: scale(1.1); }  
+  40%    { transform: scale(1.2); }
+  60%    { transform: scale(1.3); }
+  80%    { transform: scale(1.4); }
+  100%   { transform: scale(1.5); }
+}

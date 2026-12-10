@@ -62,7 +62,10 @@ export default function SwipeRow({ onDelete, onRemoved, label, children }) {
             ? <span className={`swipe__icon${armed ? ' is-armed' : ''}`} role="img" aria-label={label}><Trash2 size={24} /></span>
             : (
               <span className="swipe__throw" role="status" aria-label="Deleting">
-                <FileText className="swipe__file" size={22} />
+                <FileText className="swipe__file" size={18} style={{ animationDelay: '0s' }} />
+                <FileText className="swipe__file" size={18} style={{ animationDelay: '-0.45s' }} />
+                <FileText className="swipe__file" size={18} style={{ animationDelay: '-0.9s' }} />
+                <FileText className="swipe__file" size={18} style={{ animationDelay: '-1.35s' }} />
                 <Trash2 className="swipe__can" size={28} />
               </span>
             )}
