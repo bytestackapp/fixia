@@ -16,8 +16,9 @@ jobs:
           API_BASE: ${{ secrets.API_BASE }}
           FIXIA_KEYSTORE_B64: ${{ secrets.FIXIA_KEYSTORE_B64 }}
           FIXIA_KEYSTORE_PASSWORD: ${{ secrets.FIXIA_KEYSTORE_PASSWORD }}
+          GOOGLE_SERVICES_JSON_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
         run: |
-          for v in API_BASE FIXIA_KEYSTORE_B64 FIXIA_KEYSTORE_PASSWORD; do
+          for v in API_BASE FIXIA_KEYSTORE_B64 FIXIA_KEYSTORE_PASSWORD GOOGLE_SERVICES_JSON_B64; do
             if [ -z "${!v}" ]; then echo "::error::Missing secret $v"; exit 1; fi
           done
 
@@ -32,6 +33,10 @@ jobs:
       - name: Write keystore
         env: { KS: "${{ secrets.FIXIA_KEYSTORE_B64 }}" }
         run: printf '%s' "$KS" | base64 -d > android/app/fixia.keystore
+
+      - name: Write google-services.json
+        env: { GS: "${{ secrets.GOOGLE_SERVICES_JSON_B64 }}" }
+        run: printf '%s' "$GS" | base64 -d > android/app/google-services.json
 
       - run: npx cap sync android
       - run: chmod +x android/gradlew

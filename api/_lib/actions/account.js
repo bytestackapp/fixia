@@ -271,6 +271,10 @@ export async function pushSubscribe(user, { subscription }) {
   await sb(`push_subscriptions?user_id=eq.${q(user.id)}`, { method: 'DELETE', prefer: 'return=minimal' });
   await sb('push_subscriptions', { method: 'POST', prefer: 'return=minimal', body: { user_id: user.id, subscription } });
 }
+export async function pushSubscribeNative(user, { token }) {
+  if (typeof token !== 'string' || token.length < 20 || token.length > 400) throw httpError(400, 'Invalid token.');
+  await sb('native_push_tokens?on_conflict=token', { method: 'POST', prefer: 'resolution=merge-duplicates,return=minimal', body: { user_id: user.id, token } });
+}
 export async function messagesPending(user) {
   const rows = (await sb(`user_messages?user_id=eq.${q(user.id)}&is_read=eq.false&order=sent_at.asc&limit=20`)) || [];
   return { items: rows.map((m) => ({ id: m.id, title: m.title, body: m.body, type: m.type })) };

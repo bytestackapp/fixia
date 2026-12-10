@@ -22,7 +22,7 @@ export default route({
   'referral.redeem': R.redeem, 'referral.clear': R.clear, 'featured.renew': A.featuredRenew,
   'listings.mine': A.listingsMine, 'listings.save': A.listingSave, 'listings.toggle': A.listingToggle, 'listings.delete': A.listingDelete, 'reviews.mine': A.reviewsMine,
   'change.cooldown': A.changeCooldown, 'change.submit': A.changeSubmit, 'change.pending': A.changePending, 'change.verify': A.changeVerify, 'report.submit': A.reportSubmit,
-  'push.key': A.pushKey, 'push.subscribe': A.pushSubscribe,
+  'push.key': A.pushKey, 'push.subscribe': A.pushSubscribe, 'push.subscribeNative': A.pushSubscribeNative,
   'messages.pending': A.messagesPending, 'messages.ack': A.messageAck,
   'ads.list': A.adsList, 'ads.track': A.adsTrack,
 }, { guard: (req) => requireUser(req) });

@@ -44,6 +44,7 @@ async function logout(_u, p, req) {
   const user = await requireUser(req);
   await sb(`users?id=eq.${q(user.id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { session_token: p?.reason === 'password' ? 'signed_out:password' : null } });
   await sb(`push_subscriptions?user_id=eq.${q(user.id)}`, { method: 'DELETE', prefer: 'return=minimal' }).catch(() => {});
+  await sb(`native_push_tokens?user_id=eq.${q(user.id)}`, { method: 'DELETE', prefer: 'return=minimal' }).catch(() => {});
 }
 
 export default route({
