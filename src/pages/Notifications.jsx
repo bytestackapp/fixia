@@ -36,7 +36,7 @@ export default function Notifications() {
       <header className="page-head"><h1>Updates</h1><p>Changes to your bookings.</p></header>
       <div className="cluster" style={{ marginBottom: 'var(--s4)' }}>
         <Button size="sm" variant="secondary" disabled={!items.some((n) => n.unread)} onClick={() => read.mutate({})}>Mark all read</Button>
-        <Button size="sm" variant="quiet" disabled={!items.some((n) => !n.unread)} onClick={() => clear.mutate({})}>Clear read</Button>
+        <Button size="sm" variant="secondary" disabled={!items.some((n) => !n.unread)} onClick={() => clear.mutate({})}>Delete read</Button>
       </div>
       {isLoading ? <RowsSkeleton rows={4} variant="notif" /> : error ? <ErrorState error={error} retry={refetch} /> : !items.length ? <Empty title="No updates yet">Booking changes will show up here.</Empty> : (
         <ul className="rows">

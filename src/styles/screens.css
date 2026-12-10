@@ -495,8 +495,9 @@ img, svg, video, canvas { max-width: 100%; }
 @media (min-width: 900px) { .demo-bar { margin-left: var(--rail); } }
 
 /* ── swipe-to-delete rows (Messages) ── */
-.swipe { position: relative; overflow: hidden; border-radius: var(--r-md); }
-.swipe__action { position: absolute; top: 0; right: 0; bottom: 0; width: 200px; display: flex; align-items: center; justify-content: flex-end; padding-right: 33px; background: var(--red); color: #fff; border: 0; border-radius: var(--r-md); cursor: pointer; transition: opacity .2s ease; }
+.swipe { position: relative; overflow: hidden; border-radius: var(--r-md); background: transparent; transition: background-color 0s .3s; }
+.swipe.is-pulled { background: var(--red); transition: none; }
+.swipe__action { position: absolute; top: 0; right: 0; height: 100%; width: 88px; display: flex; align-items: center; justify-content: center; background: none; color: #fff; border: 0; padding: 0; cursor: pointer; transition: opacity .2s ease; }
 .swipe__front { position: relative; display: block; touch-action: pan-y; user-select: none; -webkit-user-select: none; transition: transform .28s cubic-bezier(.2, .8, .2, 1); will-change: transform; }
 .swipe__front.is-drag { transition: none; }
 .swipe__front > .notif { display: flex; margin: 0; box-shadow: none; }

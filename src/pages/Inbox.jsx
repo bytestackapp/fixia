@@ -43,7 +43,7 @@ function SwipeRow({ onDelete, label, children }) {
   };
 
   return (
-    <div className="swipe">
+    <div className={`swipe${x < 0 ? ' is-pulled' : ''}`}>
       <button type="button" className="swipe__action" style={{ opacity: x < 0 ? 1 : 0 }} aria-label={label} onFocus={() => setX(-W)} onClick={() => { setX(0); onDelete(); }}>
         <Trash2 size={22} aria-hidden="true" />
       </button>
