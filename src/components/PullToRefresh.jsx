@@ -8,17 +8,20 @@ const TRIGGER = 55, MAX = 100;
 export default function PullToRefresh() {
   const qc = useQueryClient(); const { refresh } = useAuth();
   const [pull, setPull] = useState(0), [busy, setBusy] = useState(false);
-  const start = useRef(null), amount = useRef(0), working = useRef(false);
+  const start = useRef(null), startX = useRef(0), amount = useRef(0), working = useRef(false);
 
   useEffect(() => {
     const atTop = () => (window.scrollY || document.documentElement.scrollTop || 0) <= 0;
     const onStart = (e) => {
-      if (working.current || e.touches.length !== 1 || !atTop() || document.querySelector('dialog[open]')) { start.current = null; return; }
+      if (working.current || e.touches.length !== 1 || !atTop() || document.querySelector('dialog[open]') || e.target.closest?.('.swipe')) { start.current = null; return; }
       start.current = e.touches[0].clientY;
+      startX.current = e.touches[0].clientX;
     };
     const onMove = (e) => {
       if (start.current === null) return;
       const dy = e.touches[0].clientY - start.current;
+      const dx = e.touches[0].clientX - startX.current;
+      if (Math.abs(dx) > Math.abs(dy)) { start.current = null; amount.current = 0; setPull(0); return; }   // sideways swipe: not a refresh
       if (dy <= 0 || !atTop()) { amount.current = 0; setPull(0); return; }
       amount.current = Math.min(MAX, dy * 0.5);
       setPull(amount.current);

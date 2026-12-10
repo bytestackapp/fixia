@@ -3,6 +3,7 @@ import { Trash2, FileText } from 'lucide-react';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const MIN_ANIM = 1100;   // the "throwing into the bin" animation plays at least this long (ms)
+const FILE_DELAYS = [0, -0.45, -0.9, -1.35];
 
 /* Swipe left a long way and release to delete. A short swipe springs back and does nothing.
    onDelete: async function that really deletes (throw an error to cancel and spring back).
@@ -51,7 +52,7 @@ export default function SwipeRow({ onDelete, onRemoved, label, children }) {
   // a drag must not open the item
   const guard = (e) => { if (moved.current || phase !== 'idle') { e.preventDefault(); e.stopPropagation(); moved.current = false; } };
 
-  const cls = ['swipe', phase === 'dissolve' && 'is-dissolve', phase === 'collapse' && 'is-dissolve is-collapse'].filter(Boolean).join(' ');
+  const cls = ['swipe', (phase === 'dissolve' || phase === 'collapse') && 'is-dissolve'].filter(Boolean).join(' ');
   const style = h === null ? undefined : { height: h, marginBottom: phase === 'collapse' ? -10 : 0 };
 
   return (
@@ -62,10 +63,7 @@ export default function SwipeRow({ onDelete, onRemoved, label, children }) {
             ? <span className={`swipe__icon${armed ? ' is-armed' : ''}`} role="img" aria-label={label}><Trash2 size={24} /></span>
             : (
               <span className="swipe__throw" role="status" aria-label="Deleting">
-                <FileText className="swipe__file" size={18} style={{ animationDelay: '0s' }} />
-                <FileText className="swipe__file" size={18} style={{ animationDelay: '-0.45s' }} />
-                <FileText className="swipe__file" size={18} style={{ animationDelay: '-0.9s' }} />
-                <FileText className="swipe__file" size={18} style={{ animationDelay: '-1.35s' }} />
+                {FILE_DELAYS.map((d) => <FileText key={d} className="swipe__file" size={18} style={{ animationDelay: `${d}s` }} />)}
                 <Trash2 className="swipe__can" size={28} />
               </span>
             )}
