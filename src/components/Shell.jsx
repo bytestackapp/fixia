@@ -27,6 +27,12 @@ export default function Shell() {
   const counts = useCounts().data;
   const unread = counts?.unread || 0, chat = counts?.chat || 0;
   const isPro = user.role === 'provider';
+  // red badge on the home-screen icon = unread updates + unread chats; clears itself at zero
+  useEffect(() => {
+    if (!('setAppBadge' in navigator)) return;
+    const n = unread + chat;
+    (n > 0 ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+  }, [unread, chat]);
   const go = useNavigate();
   const { pathname } = useRoute();
   const [text, setText] = useState(''), [out, setOut] = useState(false);
