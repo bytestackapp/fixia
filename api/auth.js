@@ -36,8 +36,10 @@ async function login(_u, { identifier, password }, req) {
 
 async function me(_u, _p, req) {
   const user = await requireUser(req);
-  return { user: publicUser(await downgradeIfExpired(user)) };
+  // a fresh 30-day token every time the app checks in, so active users stay signed in
+  return { user: publicUser(await downgradeIfExpired(user)), token: issueToken(user, user.session_token) };
 }
+
 async function logout(_u, p, req) {
   const user = await requireUser(req);
   await sb(`users?id=eq.${q(user.id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { session_token: p?.reason === 'password' ? 'signed_out:password' : null } });

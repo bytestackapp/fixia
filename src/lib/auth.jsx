@@ -17,7 +17,7 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (!getToken()) return;
-    api('auth', { action: 'me' }).then((d) => setUser(d.user)).catch((e) => { if (e.status === 401) clear(e.message); }).finally(() => setReady(true));
+    api('auth', { action: 'me' }).then((d) => { if (d.token) setToken(d.token); setUser(d.user); }).catch((e) => { if (e.status === 401) clear(e.message); }).finally(() => setReady(true));
   }, [clear]);
 
   // any request answered "401" (signed in elsewhere, suspended…) ends the session everywhere in the app
@@ -29,7 +29,7 @@ export function AuthProvider({ children }) {
 
   const adopt = useCallback((token, u) => { setToken(token); setUser(u); setNotice(''); }, []);
   const login = useCallback(async (identifier, password) => { const d = await api('auth', { action: 'login', identifier, password }); adopt(d.token, d.user); return d.user; }, [adopt]);
-  const refresh = useCallback(() => api('auth', { action: 'me' }).then((d) => setUser(d.user)), []);
+  const refresh = useCallback(() => api('auth', { action: 'me' }).then((d) => { if (d.token) setToken(d.token); setUser(d.user); }), []);
   const logout = useCallback(async (reason) => {
     if (DEMO) { try { sessionStorage.removeItem('fixia.demo'); } catch { /* ignore */ } window.location.href = MAIN_URL || '/'; return; }
     leaving.current = true;

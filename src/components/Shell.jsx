@@ -9,6 +9,7 @@ import Logo from './Logo.jsx';
 import MessageGate from './MessageGate.jsx';
 import DemoBanner from './DemoBanner.jsx';
 import PullToRefresh from './PullToRefresh.jsx';
+import PushPrompt from './PushPrompt.jsx';
 import { Confirm } from './ui/Dialog.jsx';
 import './Shell.css';
 
@@ -85,7 +86,7 @@ export default function Shell() {
         </ul>
       </nav>
 
-      <main id="main" className="main"><Outlet /></main>
+      <main id="main" className="main"><PushPrompt /><Outlet /></main>
       <MessageGate />
       <PullToRefresh />
       <PopupHost />
