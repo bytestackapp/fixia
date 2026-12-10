@@ -6,6 +6,7 @@ import { useAuth } from '../lib/auth.jsx';
 import { useAct } from '../lib/queries.js';
 import { ago } from '../lib/format.js';
 import Button from '../components/ui/Button.jsx';
+import SwipeRow from '../components/SwipeRow.jsx';
 import { RowsSkeleton, ErrorState, Empty } from '../components/States.jsx';
 
 const LOOK = { pending: [BellRing, 'brand'], active: [CircleCheck, 'ok'], done: [BadgeCheck, 'blue'], cancelled: [CircleX, 'danger'], disputed: [TriangleAlert, 'warn'], completed: [PartyPopper, 'ok'] };
@@ -30,13 +31,14 @@ export default function Notifications() {
   const { data, error, isLoading, refetch } = useQuery({ queryKey: ['notifications'], queryFn: () => call('notifications.list') });
   const inv = { invalidate: ['notifications', 'counts', 'bookings'] };
   const read = useAct('notifications.read', inv), clear = useAct('notifications.clear', { ...inv, ok: 'Read updates cleared.' });
+  const dismiss = useAct('notifications.dismiss', { ...inv, ok: 'Update deleted.' });
   const items = (data?.items || []).filter((n) => map[n.status]);
   return (
     <>
-      <header className="page-head"><h1>Updates</h1><p>Changes to your bookings.</p></header>
+      <header className="page-head"><h1>Updates</h1><p>Changes to your bookings. Swipe an update to the left to delete it.</p></header>
       <div className="cluster" style={{ marginBottom: 'var(--s4)' }}>
         <Button size="sm" variant="secondary" disabled={!items.some((n) => n.unread)} onClick={() => read.mutate({})}>Mark all read</Button>
-        <Button size="sm" variant="secondary" disabled={!items.some((n) => !n.unread)} onClick={() => clear.mutate({})}>Delete read</Button>
+        <Button size="sm" variant="secondary" disabled={!items.some((n) => !n.unread)} onClick={() => clear.mutate({})}>Clear read</Button>
       </div>
       {isLoading ? <RowsSkeleton rows={4} variant="notif" /> : error ? <ErrorState error={error} retry={refetch} /> : !items.length ? <Empty title="No updates yet">Booking changes will show up here.</Empty> : (
         <ul className="rows">
@@ -44,15 +46,17 @@ export default function Notifications() {
             const [Icon, tone] = LOOK[n.status] || LOOK.pending;
             return (
               <li key={n.id}>
-                <button className={`notif${n.unread ? ' notif--unread' : ''}`} onClick={() => { read.mutate({ id: n.id }); nav('/bookings'); }}>
-                  <span className={`notif__icon tone--${tone}`}><Icon size={20} aria-hidden="true" /></span>
-                  <span className="notif__body">
-                    <span className="notif__title">{map[n.status][0]}</span>
-                    <span className="notif__sub">{map[n.status][1]}</span>
-                    <span className="notif__time">{ago(n.updatedAt)}</span>
-                  </span>
-                  {n.unread && <span className="dot" aria-label="New" />}
-                </button>
+                <SwipeRow label={`Delete update: ${map[n.status][0]}`} onDelete={() => dismiss.mutate({ id: n.id })}>
+                  <button className={`notif${n.unread ? ' notif--unread' : ''}`} onClick={() => { read.mutate({ id: n.id }); nav('/bookings'); }}>
+                    <span className={`notif__icon tone--${tone}`}><Icon size={20} aria-hidden="true" /></span>
+                    <span className="notif__body">
+                      <span className="notif__title">{map[n.status][0]}</span>
+                      <span className="notif__sub">{map[n.status][1]}</span>
+                      <span className="notif__time">{ago(n.updatedAt)}</span>
+                    </span>
+                    {n.unread && <span className="dot" aria-label="New" />}
+                  </button>
+                </SwipeRow>
               </li>
             );
           })}

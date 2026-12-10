@@ -145,3 +145,9 @@ export async function clearRead(user) {
   const dis = user.role === 'provider' ? 'provider_notif_dismissed' : 'user_notif_dismissed';
   await sb(`inquiries?${s}&${flag(user)}=eq.false&status=in.(completed,cancelled,disputed)`, { method: 'PATCH', prefer: 'return=minimal', body: { [dis]: true } });
 }
+
+export async function dismiss(user, { id }) {
+  const s = await scope(user); if (!s || !id) return;
+  const dis = user.role === 'provider' ? 'provider_notif_dismissed' : 'user_notif_dismissed';
+  await sb(`inquiries?${s}&id=eq.${q(id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { [dis]: true } });
+}
