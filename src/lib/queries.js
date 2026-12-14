@@ -23,15 +23,28 @@ export const useProfile = () => useQuery({ queryKey: ['profile'], queryFn: () =>
 
 // run an action, refresh whatever it changed, and tell the user with a toast.
 // ok = text (or function) shown as a success toast. Errors always show as an error toast.
-export function useAct(action, { invalidate = [], onSuccess, ok } = {}) {
+// optimistic = function (payload) => fields to change on the booking with that id, shown instantly.
+//              If the server refuses, the booking goes back to how it was.
+export function useAct(action, { invalidate = [], onSuccess, ok, optimistic } = {}) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (payload) => call(action, payload),
+    onMutate: async (v) => {
+      if (!optimistic) return;
+      await qc.cancelQueries({ queryKey: ['bookings'] });
+      const prev = qc.getQueryData(['bookings']);
+      const patch = optimistic(v);
+      qc.setQueryData(['bookings'], (d) => d && { ...d, items: d.items.map((b) => (b.id === v.id ? { ...b, ...patch, updatedAt: new Date().toISOString() } : b)) });
+      return { prev };
+    },
     onSuccess: (d, v) => {
       invalidate.forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
       if (ok) toast(typeof ok === 'function' ? ok(d, v) : ok);
       onSuccess?.(d, v);
     },
-    onError: (e) => toast(e.message, 'error'),
+    onError: (e, _v, ctx) => {
+      if (ctx?.prev) { qc.setQueryData(['bookings'], ctx.prev); qc.invalidateQueries({ queryKey: ['bookings'] }); }
+      toast(e.message, 'error');
+    },
   });
 }

@@ -35,11 +35,11 @@ export default function ChatDialog({ b, onClose }) {
   async function send(e) {
     e.preventDefault();
     const body = text.trim();
-    if (!body || busy) return;
-    setBusy(true);
-    try { await call('chat.send', { id: data.id, body }); setText(''); await refresh(); }
-    catch (err) { toast(err.message, 'error'); }
-    setBusy(false);
+    if (!body || !data) return;
+    setText('');
+    qc.setQueryData(['chat', key], (d) => d && { ...d, items: [...d.items, { id: `tmp-${Date.now()}`, mine: true, body, listingId: null, listingTitle: null, listingPrice: null, createdAt: new Date().toISOString() }] });
+    try { await call('chat.send', { id: data.id, body }); await refresh(); }
+    catch (err) { toast(err.message, 'error'); setText((t) => t || body); await qc.invalidateQueries({ queryKey: ['chat', key] }); }
   }
 
   async function quote(listingId) {
@@ -93,11 +93,13 @@ export default function ChatDialog({ b, onClose }) {
   return (
     <>
       <Dialog open={!!b} onClose={onClose} head={head} label="Message">
-        {b && (error ? <p className="muted">{error.message}</p> : !data ? <div className="skeleton" style={{ height: 180 }} /> : (
+        {b && (
           <>
             <div className="chat" ref={box}>
-              {!data.items.length && <p className="muted small chat__empty">No messages yet. Ask anything about the service.</p>}
-              {data.items.map((m) => (
+              {error && <p className="muted small chat__empty">{error.message}</p>}
+              {!error && !data && <p className="muted small chat__empty" role="status">Loading messages…</p>}
+              {data && !data.items.length && <p className="muted small chat__empty">No messages yet. Ask anything about the service.</p>}
+              {data && data.items.map((m) => (
                 <div key={m.id} className={`bubble${m.mine ? ' bubble--mine' : ''}`}>
                   {m.listingTitle && <span className="bubble__tag"><b>{m.listingTitle}</b>{m.listingPrice && <span>{m.listingPrice}</span>}</span>}
                   {m.body && m.body !== m.listingTitle && <span>{m.body}</span>}
@@ -106,11 +108,11 @@ export default function ChatDialog({ b, onClose }) {
               ))}
             </div>
             <form className="chat__form" onSubmit={send}>
-              <input className="input" maxLength={500} placeholder="Type a message…" value={text} onChange={(e) => setText(e.target.value)} />
-              <Button type="submit" disabled={!text.trim() || busy} aria-label="Send">{busy && dlg === null ? <span className="spinner" aria-hidden="true" /> : <Send size={16} aria-hidden="true" />}</Button>
+              <input className="input" maxLength={500} placeholder="Type a message…" autoFocus value={text} onChange={(e) => setText(e.target.value)} />
+              <Button type="submit" disabled={!text.trim() || !data} aria-label="Send"><Send size={16} aria-hidden="true" /></Button>
             </form>
           </>
-        ))}
+        )}
       </Dialog>
 
       <Dialog open={dlg === 'quote'} onClose={() => setDlg(null)} title="Quote service">

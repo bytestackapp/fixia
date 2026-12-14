@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Navigate, Link } from 'react-router-dom';
 import { Eye, EyeOff, LogIn, UserPlus, Fingerprint, Gift } from 'lucide-react';
 import { biometricSupported, savedLogin, saveLogin, clearLogin, unlockLogin } from '../lib/biometric.js';
@@ -13,13 +13,14 @@ import './Login.css';
 const DEMO_URL = import.meta.env.VITE_DEMO_URL || '';          // address of the demo app (added in Part 2)
 
 export default function Login() {
-  const { user, login, notice } = useAuth();
+  const { user, adopt, notice } = useAuth();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [bio, setBio] = useState(false);
   const [pre, setPre] = useState(false);
+  const panel = useRef(null);
   const staff = new URLSearchParams(window.location.search).get('staff') === '1';
   const locked = pre && !staff;
   useEffect(() => { (async () => { if (await biometricSupported() && await savedLogin()) setBio(true); })(); }, []);
@@ -35,6 +36,18 @@ export default function Login() {
     else toast('The demo is coming soon.', 'info');
   }
 
+  // plays the black-hole animation, then lets the app open (admins skip it)
+  async function enter(d) {
+    const el = panel.current;
+    if (el && d.user.role !== 'admin' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const r = el.getBoundingClientRect();
+      window.dispatchEvent(new CustomEvent('fixia:enter', { detail: { x: r.left + r.width / 2, y: r.top + r.height / 2 } }));
+      el.classList.add('is-sucked');
+      await new Promise((res) => setTimeout(res, 1000));
+    }
+    adopt(d.token, d.user);
+  }
+
   async function offer(id, pw) {
     try {
       if (!(await biometricSupported())) return;
@@ -45,7 +58,7 @@ export default function Login() {
   }
   async function bioLogin() {
     setBusy(true);
-    try { const c = await unlockLogin(); await login(c.username, c.password); }
+    try { const c = await unlockLogin(); await enter(await api('auth', { action: 'login', identifier: c.username, password: c.password })); }
     catch (err) {
       if (err.status === 401) { await clearLogin(); setBio(false); toast('Your saved details are out of date. Sign in with your password.', 'error'); }
       else if (err.status) toast(err.message, 'error');
@@ -57,14 +70,14 @@ export default function Login() {
     if (locked) return viewDemo();
     if (!identifier.trim() || !password) return toast('Enter your email or username and your password.', 'error');
     setBusy(true);
-    try { await login(identifier, password); offer(identifier.trim().toLowerCase(), password); }
+    try { await enter(await api('auth', { action: 'login', identifier, password })); offer(identifier.trim().toLowerCase(), password); }
     catch (err) { toast(err.message, 'error'); setBusy(false); }
   }
 
   return (
     <div className="login login--classic">
       <div className="bg-shapes" aria-hidden="true"><span /><span /><span /><span /></div>
-      <main className="login__main">
+      <main className="login__main" ref={panel}>
         <div className="lc-logo">
           <Logo width={140} />
           <p className="lc-sub">Find any service near you</p>

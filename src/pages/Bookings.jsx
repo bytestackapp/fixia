@@ -24,11 +24,11 @@ export default function Bookings() {
   const [tab, setTab] = useState('all'), [ask, setAsk] = useState(null), [rate, setRate] = useState(null), [chat, setChat] = useState(null);
   const full = isPro && data?.limit < 999 && data?.active >= data?.limit;
   const base = { invalidate: ['bookings', 'counts', 'notifications', 'provider'], onSuccess: () => { setAsk(null); setRate(null); } };
-  const cancel = useAct(isPro ? 'bookings.providerCancel' : 'bookings.cancel', { ...base, ok: isPro ? 'Booking closed.' : 'Booking cancelled.' });
+  const cancel = useAct(isPro ? 'bookings.providerCancel' : 'bookings.cancel', { ...base, ok: isPro ? 'Booking closed.' : 'Booking cancelled.', optimistic: () => ({ status: 'cancelled' }) });
   const accept = useAct('bookings.accept', { ...base, ok: 'Booking accepted.' });
-  const done = useAct('bookings.done', { ...base, ok: 'Job marked as done.' });
-  const dispute = useAct('bookings.dispute', { ...base, ok: 'Job disputed.' });
-  const complete = useAct('bookings.complete', { ...base, ok: 'Thank you! Booking completed.', onSuccess: () => { base.onSuccess(); bumpAd(); } });
+  const done = useAct('bookings.done', { ...base, ok: 'Job marked as done.', optimistic: () => ({ status: 'done' }) });
+  const dispute = useAct('bookings.dispute', { ...base, ok: 'Job disputed.', optimistic: () => ({ status: 'disputed' }) });
+  const complete = useAct('bookings.complete', { ...base, ok: 'Thank you! Booking completed.', onSuccess: () => { base.onSuccess(); bumpAd(); }, optimistic: (v) => ({ status: 'completed', ...(v.stars ? { rating: { stars: v.stars, comment: v.comment || '' } } : {}) }) });
 
   const list = (data?.items || [])
     .filter((b) => tab === 'all' || b.status === tab)
@@ -80,10 +80,10 @@ export default function Bookings() {
 
       <ChatDialog b={chat} onClose={() => setChat(null)} />
 
-      <Confirm open={ask?.kind === 'cancel'} title={isPro && ask?.b.status === 'pending' ? 'Reject this booking?' : 'Cancel this booking?'} confirmLabel={isPro && ask?.b.status === 'pending' ? 'Yes, reject' : 'Yes, cancel'} danger busy={cancel.isPending} onClose={() => setAsk(null)} onConfirm={() => cancel.mutate({ id: ask.b.id })}>The other person will be notified.</Confirm>
-      <Confirm open={ask?.kind === 'done'} title="Mark this job as done?" confirmLabel="Job done" busy={done.isPending} onClose={() => setAsk(null)} onConfirm={() => done.mutate({ id: ask.b.id })}>The customer is asked to confirm and rate. Only do this when the work is finished.</Confirm>
-      <Confirm open={ask?.kind === 'dispute'} title="Dispute this job?" confirmLabel="Dispute" danger busy={dispute.isPending} onClose={() => setAsk(null)} onConfirm={() => dispute.mutate({ id: ask.b.id })}>This closes the booking as disputed. Talk to the provider to sort it out, then book again if needed.</Confirm>
-      <RateDialog b={rate} user={user} busy={complete.isPending} onClose={() => setRate(null)} onSubmit={(p) => complete.mutate({ id: rate.id, ...p })} />
+      <Confirm open={ask?.kind === 'cancel'} title={isPro && ask?.b.status === 'pending' ? 'Reject this booking?' : 'Cancel this booking?'} confirmLabel={isPro && ask?.b.status === 'pending' ? 'Yes, reject' : 'Yes, cancel'} danger busy={cancel.isPending} onClose={() => setAsk(null)} onConfirm={() => { const id = ask.b.id; setAsk(null); cancel.mutate({ id }); }}>The other person will be notified.</Confirm>
+      <Confirm open={ask?.kind === 'done'} title="Mark this job as done?" confirmLabel="Job done" busy={done.isPending} onClose={() => setAsk(null)} onConfirm={() => { const id = ask.b.id; setAsk(null); done.mutate({ id }); }}>The customer is asked to confirm and rate. Only do this when the work is finished.</Confirm>
+      <Confirm open={ask?.kind === 'dispute'} title="Dispute this job?" confirmLabel="Dispute" danger busy={dispute.isPending} onClose={() => setAsk(null)} onConfirm={() => { const id = ask.b.id; setAsk(null); dispute.mutate({ id }); }}>This closes the booking as disputed. Talk to the provider to sort it out, then book again if needed.</Confirm>
+      <RateDialog b={rate} user={user} busy={complete.isPending} onClose={() => setRate(null)} onSubmit={(p) => { const id = rate.id; setRate(null); complete.mutate({ id, ...p }); }} />
     </>
   );
 }
