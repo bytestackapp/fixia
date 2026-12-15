@@ -136,3 +136,16 @@
 /* Cloudflare widget: never wider than the card */
 .login__main iframe { max-width: none; width: 100% !important; }
 .lc-forge-icon { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; opacity: 0; pointer-events: none; }
+
+/* Sign-up and Forgot password: loading placeholder + the captcha's missing right border */
+.login:not(.login--classic) .ts-flex { position: relative; isolation: isolate; }
+.login:not(.login--classic) .ts-flex::before {
+  content: 'Loading security check…'; position: absolute; top: 0; left: 0; right: 0; height: 65px; z-index: -1;
+  display: grid; place-items: center; box-sizing: border-box;
+  border: 1px solid #d9d9d9; border-radius: 2px; background: #f8f8f8;
+  color: var(--text-3); font-size: .85rem; font-weight: 600;
+}
+.login:not(.login--classic) .ts-flex::after {
+  content: ''; position: absolute; top: 0; right: 0; width: 1px; height: 65px;
+  background: #d9d9d9; border-radius: 0 2px 2px 0; pointer-events: none; z-index: 2;
+}

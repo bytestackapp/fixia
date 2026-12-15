@@ -17,6 +17,7 @@ const publicFees = async () => ({
 
 const BAD = 'Invalid credentials.';
 const DUMMY = '$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidi';
+const MAX_TRIES = 3, LOCK_MIN = 15;   // wrong passwords allowed, then minutes locked
 
 async function login(_u, { identifier, password, captcha }, req) {
   if (!identifier || !password || String(password).length > 128) throw httpError(400, BAD);
@@ -24,7 +25,21 @@ async function login(_u, { identifier, password, captcha }, req) {
   const id = String(identifier).trim().toLowerCase();
   const user = (await sb(`users?${id.includes('@') ? 'email' : 'username'}=eq.${q(id)}&limit=1`))?.[0];
   const ok = await bcrypt.compare(String(password), user?.password_hash || DUMMY);   // constant work either way
-  if (!user || !ok) throw httpError(401, BAD);
+  if (user?.locked_until && new Date(user.locked_until) > new Date()) {
+    const mins = Math.ceil((new Date(user.locked_until) - Date.now()) / 60000);
+    throw httpError(429, `Too many wrong passwords. Try again in ${mins} minute${mins === 1 ? '' : 's'}, or use Forgot password.`);
+  }
+  if (!user || !ok) {
+    if (user) {
+      const n = (user.failed_logins || 0) + 1;
+      if (n >= MAX_TRIES) {
+        await sb(`users?id=eq.${q(user.id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { failed_logins: 0, locked_until: new Date(Date.now() + LOCK_MIN * 60000).toISOString() } });
+        throw httpError(429, `Too many wrong passwords. This account is locked for ${LOCK_MIN} minutes. You can use Forgot password to unlock it now.`);
+      }
+      await sb(`users?id=eq.${q(user.id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { failed_logins: n } });
+    }
+    throw httpError(401, BAD);
+  }
   if (user.status === 'suspended') throw httpError(403, 'This account is suspended. Contact support if you think this is a mistake.');
   if (user.status === 'rejected') throw httpError(403, 'This application was not approved.');
   if (user.role === 'provider') {
@@ -32,7 +47,7 @@ async function login(_u, { identifier, password, captcha }, req) {
     if (prov?.status === 'suspended') throw httpError(403, 'This account is suspended. Contact support if you think this is a mistake.');
   }
   const sid = crypto.randomUUID();       // a new value signs out any other device
-  await sb(`users?id=eq.${q(user.id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { session_token: sid, last_login_at: new Date().toISOString(), is_inactive: false, force_logout: false, last_ip: clientIp(req) } });
+  await sb(`users?id=eq.${q(user.id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { session_token: sid, last_login_at: new Date().toISOString(), is_inactive: false, force_logout: false, last_ip: clientIp(req), failed_logins: 0, locked_until: null } });
   return { token: issueToken(user, sid), user: publicUser(await downgradeIfExpired(user)) };
 }
 

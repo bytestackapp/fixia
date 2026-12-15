@@ -203,9 +203,9 @@ export async function resetRequest(_u, { email, captcha }, req) {
       throw httpError(429, `You already reset your password recently. You can reset it again on ${when}.`);
     }
     const fresh = await sb(`password_resets?user_id=eq.${q(u.id)}&used=eq.false&expires_at=gt.${new Date(Date.now() + 14 * 60000).toISOString()}&select=id&limit=1`);
-    if (fresh?.length) throw httpError(429, 'A reset link was just sent. Please check your email or wait a minute.');
+    if (fresh?.length) return { ok: true };
     const hour = (await sb(`password_resets?user_id=eq.${q(u.id)}&expires_at=gt.${new Date(Date.now() - 45 * 60000).toISOString()}&select=id&limit=10`)) || [];
-    if (hour.length >= 3) throw httpError(429, 'Too many requests. You can request a new reset link after 1 hour.');
+    if (hour.length >= 3) return { ok: true };
     const raw = crypto.randomBytes(32).toString('hex');
     await sb('password_resets', { method: 'POST', prefer: 'return=minimal', body: { user_id: u.id, token: sha(raw), expires_at: new Date(Date.now() + 900000).toISOString(), used: false } });
     if (!(await mail('reset_password', { fullName: `${u.first_name} ${u.last_name}`, email: u.email, token: raw }))) {
@@ -222,7 +222,7 @@ export async function resetConfirm(_u, { token, password }) {
   const rec = await findToken(token);
   if (!rec) throw httpError(400, 'This reset link is invalid or has expired.');
   if (typeof password !== 'string' || password.length < 8 || password.length > 128) throw httpError(400, 'Password must be 8–128 characters.');
-  await sb(`users?id=eq.${q(rec.user_id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { password_hash: await bcrypt.hash(password, 12), session_token: 'signed_out:password', last_password_reset_at: new Date().toISOString() } });
+  await sb(`users?id=eq.${q(rec.user_id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { password_hash: await bcrypt.hash(password, 12), session_token: 'signed_out:password', last_password_reset_at: new Date().toISOString(), failed_logins: 0, locked_until: null } });
   await sb(`password_resets?user_id=eq.${q(rec.user_id)}&used=eq.false`, { method: 'PATCH', prefer: 'return=minimal', body: { used: true } });
   return { ok: true };
 }
