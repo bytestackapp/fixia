@@ -61,6 +61,13 @@ export default function Login() {
       adopt(d.token, d.user);
       return;
     }
+    // close the phone keyboard first, so the panel is measured in its real position
+    const active = document.activeElement;
+    if (active && active !== document.body && active.blur) {
+      active.blur();
+      await new Promise((res) => setTimeout(res, 400));
+    }
+    window.scrollTo(0, 0);
     const r = el.getBoundingClientRect();
     let finish, shattered, landedNow;
     const outcome = new Promise((res) => { finish = res; });
@@ -92,8 +99,9 @@ export default function Login() {
     await forge.finished;
 
     // from here the flying icon (EnterFx) takes over, so the panel hides
+    const lb = el.getBoundingClientRect();
     el.style.visibility = 'hidden';
-    landedNow();
+    landedNow({ x: lb.left + lb.width / 2, y: lb.top + lb.height / 2 });
     const res = await login;
 
     if (res.e) {                       // wrong details: icon falls and shatters, then the form comes back

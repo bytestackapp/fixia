@@ -32,7 +32,8 @@ export default function EnterFx() {
         // 1. the screen darkens while the login panel is forged. The icon waits right behind the panel.
         S.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 800, fill: 'forwards' });
         I.animate([{ transform: at(x, y, 1, 0) }], { duration: 1, fill: 'forwards' });   // parked where the panel will land, still invisible
-        await Promise.race([landed, wait(3000)]);   // the panel shrinks and lands (Login.jsx); the icon appears at that exact moment
+        const pos = await Promise.race([landed, wait(3000)]);   // the panel shrinks and lands (Login.jsx); the icon appears at that exact moment
+        if (pos && typeof pos.x === 'number') { x = pos.x; y = pos.y; }   // use the real landing spot
         I.style.opacity = 1;
 
         // 2. the icon spin-bounces again and again (like a loader) until the sign-in has an answer
@@ -91,7 +92,7 @@ export default function EnterFx() {
         S.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 650, delay: 250, fill: 'forwards' });
         await I.animate([
           { transform: at(x, y, 1, 0), easing: UP },
-          { transform: at((x + tx) / 2, y - 56, 1.1, 180), offset: 0.45, easing: DOWN },
+          { transform: at((x + tx) / 2, Math.min(y, ty) - 90, 1.15, 180), offset: 0.45, easing: DOWN },
           { transform: at(tx, ty, k, 360) },
         ], { duration: 950, fill: 'forwards' }).finished;
 
