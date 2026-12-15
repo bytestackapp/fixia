@@ -8,9 +8,11 @@ import { toast } from '../lib/toast.jsx';
 import Logo from '../components/Logo.jsx';
 import InfoLinks from './Info.jsx';
 import PaidNotice from '../components/PaidNotice.jsx';
+import Turnstile from '../components/Turnstile.jsx';
 import './Login.css';
 
 const DEMO_URL = import.meta.env.VITE_DEMO_URL || '';          // address of the demo app (added in Part 2)
+const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
 
 export default function Login() {
   const { user, adopt, notice } = useAuth();
@@ -21,6 +23,8 @@ export default function Login() {
   const [bio, setBio] = useState(false);
   const [pre, setPre] = useState(false);
   const panel = useRef(null);
+  const [captcha, setCaptcha] = useState('');
+  const cap = useRef(null);
   const staff = new URLSearchParams(window.location.search).get('staff') === '1';
   const locked = pre && !staff;
   useEffect(() => { (async () => { if (await biometricSupported() && await savedLogin()) setBio(true); })(); }, []);
@@ -123,13 +127,15 @@ export default function Login() {
     } catch { /* skip */ }
   }
   async function bioLogin() {
+    if (SITE_KEY && !captcha) return toast('Please wait for the security check to finish.', 'info');
     setBusy(true);
     try {
       const c = await unlockLogin();
-      await enter(() => api('auth', { action: 'login', identifier: c.username, password: c.password }));
+      await enter(() => api('auth', { action: 'login', identifier: c.username, password: c.password, captcha }));
     } catch (err) {
       if (err.status === 401) { await clearLogin(); setBio(false); toast('Your saved details are out of date. Sign in with your password.', 'error'); }
       else if (err.status !== undefined) toast(err.message, 'error');
+      cap.current?.reset();
       setBusy(false);
     }
   }
@@ -137,11 +143,12 @@ export default function Login() {
     e.preventDefault();
     if (locked) return viewDemo();
     if (!identifier.trim() || !password) return toast('Enter your email or username and your password.', 'error');
+    if (SITE_KEY && !captcha) return toast('Please wait for the security check to finish.', 'info');
     setBusy(true);
     try {
-      await enter(() => api('auth', { action: 'login', identifier, password }));
+      await enter(() => api('auth', { action: 'login', identifier, password, captcha }));
       offer(identifier.trim().toLowerCase(), password);
-    } catch (err) { toast(err.message, 'error'); setBusy(false); }
+    } catch (err) { toast(err.message, 'error'); cap.current?.reset(); setBusy(false); }
   }
 
   return (
@@ -183,6 +190,7 @@ export default function Login() {
               </div>
 
               <div className="lc-forgot"><Link to="/forgot">Forgot password?</Link></div>
+			  {SITE_KEY && <Turnstile ref={cap} siteKey={SITE_KEY} onToken={setCaptcha} />}
             </>
           )}
 

@@ -14,11 +14,22 @@ const publicFees = async () => ({
   items: (await feeRows()).filter((r) => r.is_active).map((r) => ({ key: methodKey(r), medium: r.medium, provider: r.provider, rate: Number(r.rate), fixed: Number(r.fixed), vat: Number(r.vat) })),
 });
 
+async function checkCaptcha(token, req) {
+  const secret = process.env.TURNSTILE_SECRET;
+  if (!secret) return;                       // not configured: skip (useful while testing)
+  if (!token) throw httpError(400, 'Please complete the security check.');
+  const body = new URLSearchParams({ secret, response: String(token) });
+  const ip = clientIp(req); if (ip) body.set('remoteip', ip);
+  const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body }).then((x) => x.json()).catch(() => null);
+  if (!r?.success) throw httpError(400, 'Security check failed. Please try again.');
+}
+
 const BAD = 'Invalid credentials.';
 const DUMMY = '$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidi';
 
-async function login(_u, { identifier, password }, req) {
+async function login(_u, { identifier, password, captcha }, req) {
   if (!identifier || !password || String(password).length > 128) throw httpError(400, BAD);
+  await checkCaptcha(captcha, req);
   const id = String(identifier).trim().toLowerCase();
   const user = (await sb(`users?${id.includes('@') ? 'email' : 'username'}=eq.${q(id)}&limit=1`))?.[0];
   const ok = await bcrypt.compare(String(password), user?.password_hash || DUMMY);   // constant work either way

@@ -29,6 +29,7 @@ jobs:
         env:
           VITE_API_BASE: ${{ secrets.API_BASE }}   # your Vercel address, no trailing slash
           VITE_NATIVE: '1'
+          VITE_TURNSTILE_SITE_KEY: ${{ secrets.TURNSTILE_SITE_KEY }}
 
       - name: Write keystore
         env: { KS: "${{ secrets.FIXIA_KEYSTORE_B64 }}" }
