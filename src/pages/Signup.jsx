@@ -182,7 +182,7 @@ function DetailsForm({ s, onNext }) {
       <Field label="Username" autoComplete="username" autoCapitalize="none" value={d.username} onChange={set('username')} error={errors.username} />
       <Field label="Password" type="password" autoComplete="new-password" value={d.password} onChange={set('password')} error={errors.password} />
       <Field label="Repeat password" type="password" autoComplete="new-password" value={d.confirm} onChange={set('confirm')} error={errors.confirm} />
-      {SITE_KEY && <Turnstile ref={s.cap} siteKey={SITE_KEY} onToken={s.setCaptcha} />}
+      {SITE_KEY && <Turnstile ref={s.cap} siteKey={SITE_KEY} onToken={s.setCaptcha} flexible={false} />}
       <Button type="submit" block loading={s.busy}>Continue</Button>
     </form>
   );

@@ -10,8 +10,9 @@ const load = () => (loading ||= new Promise((res, rej) => {
   document.head.appendChild(s);
 }));
 
-/* Cloudflare Turnstile. onToken('') means "not verified (yet)". Call ref.current.reset() after each sign-in attempt. */
-export default forwardRef(function Turnstile({ siteKey, onToken }, ref) {
+/* Cloudflare Turnstile. onToken('') means "not verified (yet)". Call ref.current.reset() after each attempt.
+   flexible (default): stretches to the form width. flexible={false}: fixed size, centred. */
+export default forwardRef(function Turnstile({ siteKey, onToken, flexible = true }, ref) {
   const box = useRef(null), id = useRef(null);
   useImperativeHandle(ref, () => ({
     reset() { onToken(''); if (id.current != null && window.turnstile) window.turnstile.reset(id.current); },
@@ -22,7 +23,7 @@ export default forwardRef(function Turnstile({ siteKey, onToken }, ref) {
       if (dead || !box.current) return;
       id.current = window.turnstile.render(box.current, {
         sitekey: siteKey,
-        size: 'flexible',
+        ...(flexible ? { size: 'flexible' } : {}),
         callback: onToken,
         'expired-callback': () => onToken(''),
         'error-callback': () => onToken(''),
@@ -30,5 +31,6 @@ export default forwardRef(function Turnstile({ siteKey, onToken }, ref) {
     }).catch(() => {});
     return () => { dead = true; if (id.current != null && window.turnstile) window.turnstile.remove(id.current); id.current = null; };
   }, [siteKey]);   // eslint-disable-line
+  if (!flexible) return <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1rem' }}><div ref={box} /></div>;
   return <div ref={box} style={{ width: '100%', marginBottom: '1rem' }} />;
 });

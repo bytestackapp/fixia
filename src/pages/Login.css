@@ -133,5 +133,6 @@
 .dlg .small a { color: var(--brand); font-weight: 700; text-decoration: none; }
 .dlg .small a:hover { text-decoration: underline; }
 
-/* Sign-in effect: the Browse symbol that appears when the panel has become the icon */
+/* Cloudflare widget: never wider than the card */
+.login__main iframe { max-width: 100%; }
 .lc-forge-icon { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; opacity: 0; pointer-events: none; }
