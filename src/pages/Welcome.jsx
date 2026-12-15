@@ -68,10 +68,12 @@ export default function Welcome({ onEnter }) {
           <p className="lc-sub">Find any service near you</p>
         </div>
 
-        <div style={{ display: 'grid', justifyItems: 'center', gap: 6, textAlign: 'center', width: '100%', marginBottom: '1.5rem' }}>
-          <Avatar name={user.firstName} url={user.avatarUrl} size={72} />
-          <h1>Welcome back, {user.firstName}!</h1>
-          <p className="lc-sub">@{user.username}</p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, width: '100%', marginBottom: '2rem', textAlign: 'left' }}>
+          <Avatar name={user.firstName} url={user.avatarUrl} size={80} />
+          <div style={{ minWidth: 0 }}>
+            <h1 style={{ textAlign: 'left', lineHeight: 1.2 }}><span style={{ display: 'block', fontSize: '1.3rem', fontWeight: 600 }}>Welcome back!</span>{user.firstName}</h1>
+            <p className="lc-sub" style={{ marginTop: 4, fontSize: '0.9rem', color: 'var(--brand)', fontWeight: 600 }}>@{user.username}</p>
+          </div>
         </div>
 
         <form className="lc-form" onSubmit={enter} noValidate>

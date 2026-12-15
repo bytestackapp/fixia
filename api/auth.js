@@ -14,7 +14,7 @@ const publicFees = async () => ({
   items: (await feeRows()).filter((r) => r.is_active).map((r) => ({ key: methodKey(r), medium: r.medium, provider: r.provider, rate: Number(r.rate), fixed: Number(r.fixed), vat: Number(r.vat) })),
 });
 
-const BAD = 'Email, username or password is not correct.';
+const BAD = 'Invalid credentials.';
 const DUMMY = '$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidi';
 
 async function login(_u, { identifier, password }, req) {
