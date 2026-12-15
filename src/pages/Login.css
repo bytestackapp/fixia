@@ -100,7 +100,7 @@
 /* ═══ Phones: keep everything inside the card (sign-up steps) ═══ */
 .login { grid-template-columns: minmax(0, 1fr); }
 .login__main { min-width: 0; grid-template-columns: minmax(0, 1fr); }
-.login__main .stack { grid-template-columns: minmax(0, 1fr); }
+.login__main .stack, .login__form { grid-template-columns: minmax(0, 1fr); }
 .login__main .two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .login__main p, .login__main b, .login__main span { overflow-wrap: anywhere; }
 @media (max-width: 520px) {
@@ -134,5 +134,5 @@
 .dlg .small a:hover { text-decoration: underline; }
 
 /* Cloudflare widget: never wider than the card */
-.login__main iframe { max-width: 100%; }
+.login__main iframe { max-width: none; width: 100% !important; }
 .lc-forge-icon { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; opacity: 0; pointer-events: none; }

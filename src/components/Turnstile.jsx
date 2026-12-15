@@ -32,5 +32,5 @@ export default forwardRef(function Turnstile({ siteKey, onToken, flexible = true
     return () => { dead = true; if (id.current != null && window.turnstile) window.turnstile.remove(id.current); id.current = null; };
   }, [siteKey]);   // eslint-disable-line
   if (!flexible) return <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '1rem' }}><div ref={box} /></div>;
-  return <div ref={box} style={{ width: '100%', marginBottom: '1rem' }} />;
+  return <div ref={box} style={{ display: 'block', width: '100%', minWidth: 0, minHeight: 65, marginBottom: '1rem' }} />;
 });
