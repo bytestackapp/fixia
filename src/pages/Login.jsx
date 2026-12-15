@@ -62,10 +62,11 @@ export default function Login() {
       return;
     }
     const r = el.getBoundingClientRect();
-    let finish, shattered;
+    let finish, shattered, landedNow;
     const outcome = new Promise((res) => { finish = res; });
     const gone = new Promise((res) => { shattered = res; });
-    window.dispatchEvent(new CustomEvent('fixia:enter', { detail: { x: r.left + r.width / 2, y: r.top + r.height / 2, outcome, onShattered: shattered, measure: () => measureButton(el) } }));
+    const landed = new Promise((res) => { landedNow = res; });
+    window.dispatchEvent(new CustomEvent('fixia:enter', { detail: { x: r.left + r.width / 2, y: r.top + r.height / 2, outcome, landed, onShattered: shattered, measure: () => measureButton(el) } }));
 
     // the sign-in request starts right away, in parallel with the animation
     const login = getLogin().then((d) => ({ d }), (e) => ({ e }));
@@ -92,6 +93,7 @@ export default function Login() {
 
     // from here the flying icon (EnterFx) takes over, so the panel hides
     el.style.visibility = 'hidden';
+    landedNow();
     const res = await login;
 
     if (res.e) {                       // wrong details: icon falls and shatters, then the form comes back

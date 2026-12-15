@@ -17,7 +17,7 @@ export default function EnterFx() {
   const running = useRef(false);
 
   useEffect(() => {
-    async function run({ x, y, outcome, onShattered, measure }) {
+    async function run({ x, y, outcome, landed, onShattered, measure }) {
       const R = root.current, S = scrim.current, I = icon.current, G = ring.current;
       const html = document.documentElement;
       const at = (px, py, s = 1, r = 0) => `translate(${px - SIZE / 2}px, ${py - SIZE / 2}px) scale(${s}) rotate(${r}deg)`;
@@ -31,9 +31,9 @@ export default function EnterFx() {
       try {
         // 1. the screen darkens while the login panel is forged. The icon waits right behind the panel.
         S.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 800, fill: 'forwards' });
+        I.animate([{ transform: at(x, y, 1, 0) }], { duration: 1, fill: 'forwards' });   // parked where the panel will land, still invisible
+        await Promise.race([landed, wait(3000)]);   // the panel shrinks and lands (Login.jsx); the icon appears at that exact moment
         I.style.opacity = 1;
-        await I.animate([{ transform: at(x, y, 1, 0) }], { duration: 1, fill: 'forwards' }).finished;   // waits where the panel will land
-        await wait(1300);           // the panel shrinks and falls (Login.jsx) and lands as the icon
 
         // 2. the icon spin-bounces again and again (like a loader) until the sign-in has an answer
         let target = null;
