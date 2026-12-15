@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Navigate, Link } from 'react-router-dom';
-import { Eye, EyeOff, LogIn, UserPlus, Fingerprint, Gift } from 'lucide-react';
+import { Eye, EyeOff, LogIn, UserPlus, Fingerprint, Gift, LayoutGrid } from 'lucide-react';
 import { biometricSupported, savedLogin, saveLogin, clearLogin, unlockLogin } from '../lib/biometric.js';
 import { api } from '../lib/api.js';
 import { useAuth } from '../lib/auth.jsx';
@@ -36,16 +36,72 @@ export default function Login() {
     else toast('The demo is coming soon.', 'info');
   }
 
-  // plays the black-hole animation, then lets the app open (admins skip it)
-  async function enter(d) {
+  // puts the sign-in panel back after a failed sign-in
+  function restore(el) {
+    el.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+    el.removeAttribute('style');
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out' });
+  }
+
+  // lays the panel out again (still invisible) and tells the animation where the Sign In button is
+  function measureButton(el) {
+    el.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+    el.removeAttribute('style');
+    el.style.visibility = 'hidden';
+    const b = el.querySelector('.lc-btn--brand')?.getBoundingClientRect();
+    return b ? { x: b.left, y: b.top, w: b.width, h: b.height } : null;
+  }
+
+  // Forges the panel into the Browse icon while the sign-in request runs.
+  // Success: the icon keeps bouncing, then drops onto the Browse button. Wrong details: the icon falls, shatters, the form returns and an error is thrown.
+  async function enter(getLogin) {
     const el = panel.current;
-    if (el && d.user.role !== 'admin' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const r = el.getBoundingClientRect();
-      window.dispatchEvent(new CustomEvent('fixia:enter', { detail: { x: r.left + r.width / 2, y: r.top + r.height / 2 } }));
-      el.classList.add('is-sucked');
-      await new Promise((res) => setTimeout(res, 1000));
+    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const d = await getLogin();
+      adopt(d.token, d.user);
+      return;
     }
-    adopt(d.token, d.user);
+    const r = el.getBoundingClientRect();
+    let finish, shattered;
+    const outcome = new Promise((res) => { finish = res; });
+    const gone = new Promise((res) => { shattered = res; });
+    window.dispatchEvent(new CustomEvent('fixia:enter', { detail: { x: r.left + r.width / 2, y: r.top + r.height / 2, outcome, onShattered: shattered, measure: () => measureButton(el) } }));
+
+    // the sign-in request starts right away, in parallel with the animation
+    const login = getLogin().then((d) => ({ d }), (e) => ({ e }));
+
+    const glow = '0 6px 16px rgba(242, 98, 43, .35), 0 0 40px rgba(242, 98, 43, .6)';
+    el.style.zIndex = '10002';
+    el.style.overflow = 'hidden';
+    [...el.children].forEach((c) => {
+      if (!c.classList.contains('lc-forge-icon')) c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, easing: 'ease-out', fill: 'forwards' });
+    });
+    const start = { width: `${r.width}px`, height: `${r.height}px`, borderRadius: '20px', backgroundColor: '#ffffff', padding: '36px 28px', boxShadow: '0 20px 40px rgba(0, 0, 0, .15), 0 0 0 rgba(242, 98, 43, 0)', transform: 'translateY(0px)' };
+    const shrunk = { width: '56px', height: '56px', borderRadius: '18px', backgroundColor: '#F2622B', padding: '0px', boxShadow: glow };
+    // the shrink runs from 25% to 80% of the time. The lift peaks at 55% and the fall runs from 55% to 100%,
+    // so the fall starts while the panel is still shrinking and the panel lands as the finished icon.
+    const forge = el.animate([
+      { ...start, offset: 0 },
+      { ...start, offset: 0.25, easing: 'cubic-bezier(.45, 0, .2, 1)' },
+      { transform: 'translateY(-56px)', offset: 0.55, easing: 'cubic-bezier(.6, 0, .8, .4)' },
+      { ...shrunk, offset: 0.8 },
+      { ...shrunk, transform: 'translateY(0px)', offset: 1 },
+    ], { duration: 1300, fill: 'forwards' });
+    el.querySelector('.lc-forge-icon')?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 800, fill: 'both' });
+    await forge.finished;
+
+    // from here the flying icon (EnterFx) takes over, so the panel hides
+    el.style.visibility = 'hidden';
+    const res = await login;
+
+    if (res.e) {                       // wrong details: icon falls and shatters, then the form comes back
+      finish('fail');
+      await gone;
+      restore(el);
+      throw res.e;
+    }
+    finish(res.d.user.role === 'admin' ? 'admin' : 'ok');
+    adopt(res.d.token, res.d.user);
   }
 
   async function offer(id, pw) {
@@ -58,10 +114,12 @@ export default function Login() {
   }
   async function bioLogin() {
     setBusy(true);
-    try { const c = await unlockLogin(); await enter(await api('auth', { action: 'login', identifier: c.username, password: c.password })); }
-    catch (err) {
+    try {
+      const c = await unlockLogin();
+      await enter(() => api('auth', { action: 'login', identifier: c.username, password: c.password }));
+    } catch (err) {
       if (err.status === 401) { await clearLogin(); setBio(false); toast('Your saved details are out of date. Sign in with your password.', 'error'); }
-      else if (err.status) toast(err.message, 'error');
+      else if (err.status !== undefined) toast(err.message, 'error');
       setBusy(false);
     }
   }
@@ -70,14 +128,17 @@ export default function Login() {
     if (locked) return viewDemo();
     if (!identifier.trim() || !password) return toast('Enter your email or username and your password.', 'error');
     setBusy(true);
-    try { await enter(await api('auth', { action: 'login', identifier, password })); offer(identifier.trim().toLowerCase(), password); }
-    catch (err) { toast(err.message, 'error'); setBusy(false); }
+    try {
+      await enter(() => api('auth', { action: 'login', identifier, password }));
+      offer(identifier.trim().toLowerCase(), password);
+    } catch (err) { toast(err.message, 'error'); setBusy(false); }
   }
 
   return (
     <div className="login login--classic">
       <div className="bg-shapes" aria-hidden="true"><span /><span /><span /><span /></div>
       <main className="login__main" ref={panel}>
+        <span className="lc-forge-icon" aria-hidden="true"><LayoutGrid size={28} strokeWidth={1.75} /></span>
         <div className="lc-logo">
           <Logo width={140} />
           <p className="lc-sub">Find any service near you</p>
@@ -116,8 +177,8 @@ export default function Login() {
           )}
 
           <div className="lc-row">
-            <button type="submit" className="lc-btn lc-btn--brand" disabled={busy} aria-busy={busy || undefined}>
-              {busy ? <span className="spinner" aria-hidden="true" /> : locked ? <><Eye size={18} aria-hidden="true" /> View Demo</> : <><LogIn size={18} aria-hidden="true" /> Sign In</>}
+            <button type="submit" className="lc-btn lc-btn--brand" disabled={busy}>
+              {locked ? <><Eye size={18} aria-hidden="true" /> View Demo</> : <><LogIn size={18} aria-hidden="true" /> Sign In</>}
             </button>
             {bio && !locked && <button type="button" className="lc-bio" onClick={bioLogin} disabled={busy} aria-label="Sign in with fingerprint or face" title="Fingerprint / face"><Fingerprint size={24} aria-hidden="true" /></button>}
           </div>

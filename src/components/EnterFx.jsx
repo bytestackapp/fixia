@@ -7,7 +7,9 @@ const SIZE = 56;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const centre = (s, r = 0) => `translate(-50%, -50%) scale(${s}) rotate(${r}deg)`;
 
-/* Sign-in effect: black hole -> Browse icon -> flies to the real Browse button -> bottom bar expands.
+/* Sign-in effect: login panel is forged into the Browse icon (done in Login.jsx) -> icon spin-bounces like a
+   loader while the sign-in runs -> success: the last bounce drops onto the real Browse button and the bottom bar expands
+   -> wrong details: the icon falls halfway, shatters, and the form comes back (Login.jsx).
    Started by Login.jsx with the event "fixia:enter". */
 export default function EnterFx() {
   const qc = useQueryClient();
@@ -15,61 +17,85 @@ export default function EnterFx() {
   const running = useRef(false);
 
   useEffect(() => {
-    async function run({ x, y }) {
-      const R = root.current, S = scrim.current, H = hole.current, I = icon.current, G = ring.current;
+    async function run({ x, y, outcome, onShattered, measure }) {
+      const R = root.current, S = scrim.current, I = icon.current, G = ring.current;
       const html = document.documentElement;
       const at = (px, py, s = 1, r = 0) => `translate(${px - SIZE / 2}px, ${py - SIZE / 2}px) scale(${s}) rotate(${r}deg)`;
+      const UP = 'cubic-bezier(.2, .7, .4, 1)';     // rising: fast, then slows at the top
+      const DOWN = 'cubic-bezier(.6, 0, .8, .4)';   // falling: slow, then speeds up (gravity)
+      const shards = [];
+      let state = null, okAt = 0;                   // state: null (still signing in) | 'ok' | 'admin' | 'fail'
+      outcome?.then((v) => { state = v; if (v === 'ok') okAt = Date.now(); });
       R.hidden = false;
       html.classList.add('enter-fx');
       try {
-        // 1. black hole opens where the login panel is
+        // 1. the screen darkens while the login panel is forged. The icon waits right behind the panel.
         S.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 800, fill: 'forwards' });
-        H.style.left = `${x}px`; H.style.top = `${y}px`;
-        H.animate([
-          { transform: centre(0, 0), opacity: 0 },
-          { transform: centre(1, 360), opacity: 1, offset: 0.4 },
-          { transform: centre(1, 800), opacity: 1, offset: 0.8 },
-          { transform: centre(0.3, 1100), opacity: 1 },
-        ], { duration: 1000, easing: 'ease-in', fill: 'forwards' });
-        await wait(1000);
-
-        // 2. the hole turns into the Browse icon
         I.style.opacity = 1;
-        I.classList.add('is-wait');
-        H.animate([{ transform: centre(0.3, 1100), opacity: 1 }, { transform: centre(0, 1400), opacity: 0 }], { duration: 350, fill: 'forwards' });
-        await I.animate([
-          { transform: at(x, y, 0, -270) },
-          { transform: at(x, y, 1.3, 20), offset: 0.6 },
-          { transform: at(x, y, 1, 0) },
-        ], { duration: 500, easing: 'ease-out', fill: 'forwards' }).finished;
+        await I.animate([{ transform: at(x, y, 1, 0) }], { duration: 1, fill: 'forwards' }).finished;   // waits where the panel will land
+        await wait(1300);           // the panel shrinks and falls (Login.jsx) and lands as the icon
 
-        // 3. wait (icon pulses) until the app is on screen and the home page has loaded
-        const t0 = Date.now();
+        // 2. the icon spin-bounces again and again (like a loader) until the sign-in has an answer
         let target = null;
-        while (Date.now() - t0 < 6000) {
-          target = document.querySelector('.nav__link--center .nav__icon');
-          if (target && Date.now() - t0 > 600 && qc.isFetching({ queryKey: ['home'] }) === 0) break;
-          await wait(80);
+        while (true) {
+          await I.animate([
+            { transform: at(x, y, 1, 0), easing: UP },
+            { transform: at(x, y - 56, 1.1, 180), offset: 0.45, easing: DOWN },
+            { transform: at(x, y, 1, 360) },
+          ], { duration: 850, fill: 'forwards' }).finished;
+          if (state === 'fail') break;
+          if (state === 'admin') {
+            S.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' });
+            I.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' });
+            await wait(450);
+            return;
+          }
+          if (state === 'ok') {
+            target = document.querySelector('.nav__link--center .nav__icon');
+            const ready = target && Date.now() - okAt > 300 && qc.isFetching({ queryKey: ['home'] }) === 0;
+            if (ready || Date.now() - okAt > 6000) break;
+          }
         }
-        if (!target) {
-          S.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' });
-          I.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' });
+
+        // 3a. wrong details: the icon shakes "no", turns into the Sign In button, and the form fades in over it
+        if (state === 'fail') {
+          S.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, delay: 450, fill: 'forwards' });
+          await I.animate([
+            { transform: at(x, y, 1, 0) },
+            { transform: at(x - 14, y, 1, -8), offset: 0.15 },
+            { transform: at(x + 14, y, 1, 8), offset: 0.35 },
+            { transform: at(x - 10, y, 1, -6), offset: 0.55 },
+            { transform: at(x + 10, y, 1, 6), offset: 0.75 },
+            { transform: at(x, y, 1, 0) },
+          ], { duration: 500, easing: 'ease-in-out', fill: 'forwards' }).finished;
+          const b = measure?.();      // where the Sign In button will be
+          if (b) {
+            const morph = { duration: 380, easing: 'cubic-bezier(.6, 0, .2, 1)', fill: 'forwards' };
+            const span = I.firstElementChild;
+            span.firstElementChild?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
+            span.animate([{ borderRadius: '18px' }, { borderRadius: '8px' }], morph);
+            await I.animate([
+              { width: `${SIZE}px`, height: `${SIZE}px`, transform: at(x, y, 1, 0) },
+              { width: `${b.w}px`, height: `${b.h}px`, transform: `translate(${b.x}px, ${b.y}px)` },
+            ], morph).finished;
+          }
+          onShattered?.();            // the form fades in over the button (Login.jsx)
+          I.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300, fill: 'forwards' });
           await wait(450);
           return;
         }
 
-        // 4. fly down to the real Browse button
-        I.classList.remove('is-wait');
+        // 3b. the last bounce: up, then it drops onto the real Browse button
         const r = target.getBoundingClientRect();
         const tx = r.left + r.width / 2, ty = r.top + r.height / 2, k = Math.max(0.3, r.width / SIZE);
-        S.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 650, fill: 'forwards' });
+        S.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 650, delay: 250, fill: 'forwards' });
         await I.animate([
-          { transform: at(x, y, 1, 0) },
-          { transform: at(x, y - 50, 1.15, 0), offset: 0.22 },
+          { transform: at(x, y, 1, 0), easing: UP },
+          { transform: at((x + tx) / 2, Math.min(y, ty) - 90, 1.15, 180), offset: 0.45, easing: DOWN },
           { transform: at(tx, ty, k, 360) },
-        ], { duration: 850, easing: 'cubic-bezier(.5,0,.2,1)', fill: 'forwards' }).finished;
+        ], { duration: 950, fill: 'forwards' }).finished;
 
-        // 5. light up and expand the bottom bar
+        // 4. light up and expand the bottom bar
         html.classList.remove('enter-fx');
         document.querySelector('.nav')?.classList.add('nav-expand');
         G.style.left = `${tx}px`; G.style.top = `${ty}px`;
@@ -78,7 +104,9 @@ export default function EnterFx() {
         I.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' });
         await wait(600);
       } finally {
+        onShattered?.();            // safety: never leave the login form hidden
         R.getAnimations?.({ subtree: true }).forEach((a) => a.cancel());
+        shards.forEach((s) => s.remove());
         R.hidden = true;
         I.style.opacity = 0;
         I.classList.remove('is-wait');
