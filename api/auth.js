@@ -9,20 +9,11 @@ import * as reg from './_lib/actions/registration.js';
 import * as Pay from './_lib/actions/payments.js';
 import * as Pre from './_lib/actions/prereg.js';
 import { feeRows, methodKey } from './_lib/fees.js';
+import { checkCaptcha } from './_lib/captcha.js';
 
 const publicFees = async () => ({
   items: (await feeRows()).filter((r) => r.is_active).map((r) => ({ key: methodKey(r), medium: r.medium, provider: r.provider, rate: Number(r.rate), fixed: Number(r.fixed), vat: Number(r.vat) })),
 });
-
-async function checkCaptcha(token, req) {
-  const secret = process.env.TURNSTILE_SECRET;
-  if (!secret) return;                       // not configured: skip (useful while testing)
-  if (!token) throw httpError(400, 'Please complete the security check.');
-  const body = new URLSearchParams({ secret, response: String(token) });
-  const ip = clientIp(req); if (ip) body.set('remoteip', ip);
-  const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body }).then((x) => x.json()).catch(() => null);
-  if (!r?.success) throw httpError(400, 'Security check failed. Please try again.');
-}
 
 const BAD = 'Invalid credentials.';
 const DUMMY = '$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidi';

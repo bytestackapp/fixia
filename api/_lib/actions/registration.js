@@ -6,6 +6,7 @@ import { httpError, issueToken, publicUser, sealProof, checkProof } from '../aut
 import { settings } from '../settings.js';
 import { mail } from '../mail.js';
 import { upload } from '../storage.js';
+import { checkCaptcha } from '../captcha.js';
 import { genCode, credit } from '../referral.js';
 import { getPackage, applyPackage, FREE, PERIOD_DAYS, PREREG_PLAN } from '../packages.js';
 import { upgradeManual } from './account.js';
@@ -42,7 +43,13 @@ export async function checkUnique(d) {
   if (un?.length || pun?.length) throw httpError(409, 'That username is taken.');
   if (ph?.length || pph?.length) throw httpError(409, 'This phone number is already registered.');
 }
+const passFor = (email) => `cap:${String(email || '').trim()}`;
+const requirePass = (email, pass) => {
+  if (!checkProof(pass, passFor(email))) throw httpError(400, 'Your security check expired. Please go back to the first step and continue again.');
+};
+
 export async function requireProof(d) {
+  requirePass(d.email, d.pass);
   const s = await settings();
   if (s.otp_enabled === 'false' || (s.otp_enabled !== 'true' && !s.otp_test_code)) return;   // verification switched off
   if (!checkProof(d.proof, d.email)) throw httpError(400, 'Please verify your email first.');
@@ -87,7 +94,11 @@ export async function checkSignup(d, role) {
 }
 
 /* ── used by the Details step: checks the details before the email code is sent ── */
-export const checkDetails = async (_u, d) => { checkAccount(d); await checkUnique(d); return { ok: true }; };
+export const checkDetails = async (_u, d, req) => {
+  await checkCaptcha(d.captcha, req);
+  checkAccount(d); await checkUnique(d);
+  return { ok: true, pass: sealProof(passFor(d.email)) };
+};
 
 /* ── creating accounts ── */
 async function insertRegular(d) {
@@ -158,8 +169,9 @@ export async function createPaidAccount(d, role, pkg, pay) {
 }
 
 /* ── email codes ── */
-export async function otpSend(_u, { email }) {
+export async function otpSend(_u, { email, pass }) {
   if (!EMAIL.test(email || '')) throw httpError(400, 'Enter a valid email address.');
+  requirePass(email, pass);
   const s = await settings(), mailAddr = email.trim().toLowerCase();
   const test = s.otp_test_code && s.otp_test_code.length === 6 ? s.otp_test_code : null;
   if (s.otp_enabled === 'false' || (!test && s.otp_enabled !== 'true')) return { required: false };
@@ -180,7 +192,8 @@ export async function otpVerify(_u, { email, code }) {
 }
 
 /* ── password reset ── */
-export async function resetRequest(_u, { email }) {
+export async function resetRequest(_u, { email, captcha }, req) {
+  await checkCaptcha(captcha, req);
   const u = (await sb(`users?email=eq.${encodeURIComponent(String(email || '').trim().toLowerCase())}&select=id,first_name,last_name,email,last_password_reset_at&limit=1`))?.[0];
   if (u) {
     const DAY = 86400000, COOLDOWN_DAYS = 60;      // change 60 to 30 for once a month

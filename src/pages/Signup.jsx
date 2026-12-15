@@ -12,6 +12,7 @@ import { Stepper } from '../components/ui/Kit.jsx';
 import PlanPicker from '../components/PlanPicker.jsx';
 import PlaceFields from '../components/PlaceFields.jsx';
 import OtpInput from '../components/ui/OtpInput.jsx';
+import Turnstile from '../components/Turnstile.jsx';
 import PayPicker from '../components/PayPicker.jsx';
 import { useFees, calcFee, money, MANUAL } from '../lib/fees.js';
 import { DocDialog } from './Info.jsx';
@@ -21,6 +22,7 @@ import './Login.css';
 
 const refCode = () => localStorage.getItem('fixia.ref') || null;
 const NATIVE = !!import.meta.env.VITE_NATIVE;
+const SITE_KEY = import.meta.env.VITE_TURNSTILE_SITE_KEY || '';
 const paidKey = (r) => ({ provider: 'okpro', support: 'support', fail: 'fail' }[r] || 'ok');
 
 /* Keeps sign-up progress in this tab, so a reload or a discarded tab does not lose it. */
@@ -155,10 +157,19 @@ function useAccountSteps(role) {
     if (first) toast(first, 'error');
     return !first;
   }
-  async function checkDetails() { await api('auth', { action: 'signup.check', ...d }); }
-  async function sendCode() { return (await api('auth', { action: 'otp.send', email: d.email })).required; }
+  const [captcha, setCaptcha] = useState('');
+  const cap = useRef(null);
+  async function checkDetails() {
+    if (SITE_KEY && !captcha) throw new Error('Please wait for the security check to finish.');
+    try {
+      const r = await api('auth', { action: 'signup.check', ...d, captcha });
+      setD((x) => ({ ...x, pass: r.pass }));
+      return r.pass;
+    } finally { cap.current?.reset(); }
+  }
+  async function sendCode(pass = d.pass) { return (await api('auth', { action: 'otp.send', email: d.email, pass })).required; }
   async function verify() { setProof((await api('auth', { action: 'otp.verify', email: d.email, code })).proof); }
-  return { d, set, errors, busy, setBusy, code, setCode, proof, validate, checkDetails, sendCode, verify, role };
+  return { d, set, errors, busy, setBusy, code, setCode, proof, validate, checkDetails, sendCode, verify, role, cap, setCaptcha };
 }
 
 function DetailsForm({ s, onNext }) {
@@ -171,6 +182,7 @@ function DetailsForm({ s, onNext }) {
       <Field label="Username" autoComplete="username" autoCapitalize="none" value={d.username} onChange={set('username')} error={errors.username} />
       <Field label="Password" type="password" autoComplete="new-password" value={d.password} onChange={set('password')} error={errors.password} />
       <Field label="Repeat password" type="password" autoComplete="new-password" value={d.confirm} onChange={set('confirm')} error={errors.confirm} />
+      {SITE_KEY && <Turnstile ref={s.cap} siteKey={SITE_KEY} onToken={s.setCaptcha} />}
       <Button type="submit" block loading={s.busy}>Continue</Button>
     </form>
   );
@@ -345,7 +357,7 @@ export function SignupCustomer() {
 
   async function next() {
     if (!s.validate()) return; s.setBusy(true);
-    try { await s.checkDetails(); const req = await s.sendCode(); setNeedsCode(req); setStep(1); } catch (e) { toast(e.message, 'error'); setStep(0); }
+    try { const pass = await s.checkDetails(); const req = await s.sendCode(pass); setNeedsCode(req); setStep(1); } catch (e) { toast(e.message, 'error'); setStep(0); }
     s.setBusy(false);
   }
   // pre-registration: nothing is created now. The spot is saved and the invite link is shown.
@@ -426,7 +438,7 @@ export function SignupProvider() {
 
   async function next() {
     if (!s.validate()) return; s.setBusy(true);
-    try { await s.checkDetails(); const req = await s.sendCode(); setNeedsCode(req); setStep(1); } catch (e) { bad(e.message); }
+    try { const pass = await s.checkDetails(); const req = await s.sendCode(pass); setNeedsCode(req); setStep(1); } catch (e) { bad(e.message); }
     s.setBusy(false);
   }
   const go = (n) => setStep(n);

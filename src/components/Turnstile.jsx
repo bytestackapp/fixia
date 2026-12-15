@@ -22,6 +22,7 @@ export default forwardRef(function Turnstile({ siteKey, onToken }, ref) {
       if (dead || !box.current) return;
       id.current = window.turnstile.render(box.current, {
         sitekey: siteKey,
+        size: 'flexible',
         callback: onToken,
         'expired-callback': () => onToken(''),
         'error-callback': () => onToken(''),
@@ -29,5 +30,5 @@ export default forwardRef(function Turnstile({ siteKey, onToken }, ref) {
     }).catch(() => {});
     return () => { dead = true; if (id.current != null && window.turnstile) window.turnstile.remove(id.current); id.current = null; };
   }, [siteKey]);   // eslint-disable-line
-  return <div ref={box} style={{ display: 'flex', justifyContent: 'center', marginBottom: '1rem' }} />;
+  return <div ref={box} style={{ width: '100%', marginBottom: '1rem' }} />;
 });

@@ -169,7 +169,7 @@ export async function signupCheckout(_u, d) {
   if (pkg.price <= 0) throw httpError(400, 'Choose a paid plan.');
 
   const payload = { ...d, passwordHash: await bcrypt.hash(d.password, 12) };
-  ['password', 'confirm', 'proof', 'method'].forEach((k) => delete payload[k]);
+  ['password', 'confirm', 'proof', 'method', 'pass', 'captcha'].forEach((k) => delete payload[k]);
   const saved = (await sb('pending_signups', { method: 'POST', body: { role, package_id: pkg.id, method, payload, status: 'pending' } }))?.[0];
 
   const { total } = calcFee(pkg.price, row);
