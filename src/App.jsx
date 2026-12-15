@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
+import { DEMO } from './lib/demo.js';
+import Welcome from './pages/Welcome.jsx';
 import { useAuth } from './lib/auth.jsx';
 import Shell from './components/Shell.jsx';
 import Login from './pages/Login.jsx';
@@ -38,12 +41,19 @@ import Settings from './pages/admin/Settings.jsx';
 
 const Splash = () => <div style={{ padding: 32 }}><div className="skeleton" style={{ height: 28, width: 180 }} /></div>;
 
+const WELCOME = 'fixia.welcomed';
+const seenWelcome = () => { try { return !!sessionStorage.getItem(WELCOME); } catch { return true; } };
+
 function Gate({ role, children }) {
   const { user, ready } = useAuth();
+  const [welcomed, setWelcomed] = useState(() => DEMO || seenWelcome());
   if (!ready) return <Splash />;
   if (!user) return <Navigate to="/login" replace />;
   if (role === 'admin' && user.role !== 'admin') return <Navigate to="/" replace />;
   if (role === 'member' && user.role === 'admin' && !sessionStorage.getItem('fixia.adminView')) return <Navigate to="/admin" replace />;
+  if (role === 'member' && user.role !== 'admin' && !welcomed) {
+    return <Welcome onEnter={() => { try { sessionStorage.setItem(WELCOME, '1'); } catch { /* ignore */ } setWelcomed(true); }} />;
+  }
   return children;
 }
 

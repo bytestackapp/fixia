@@ -60,21 +60,38 @@ export default function EnterFx() {
 
         // 3a. wrong details: the icon shakes "no", turns into the Sign In button, and the form fades in over it
         if (state === 'fail') {
-          S.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, delay: 450, fill: 'forwards' });
+          S.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 450, delay: 650, fill: 'forwards' });
+          const RED = '#D9453B';
+          // icon flashes red
+          I.firstElementChild.animate([
+            { backgroundColor: '#F2622B', boxShadow: '0 6px 16px rgba(242, 98, 43, .35), 0 0 40px rgba(242, 98, 43, .6)' },
+            { backgroundColor: RED, boxShadow: '0 6px 16px rgba(217, 69, 59, .35), 0 0 44px rgba(217, 69, 59, .85)' },
+          ], { duration: 180, fill: 'forwards' });
+          // red ring pulses outward
+          G.style.left = `${x}px`; G.style.top = `${y}px`;
+          G.animate([
+            { transform: centre(0.5), opacity: 1, borderColor: RED, boxShadow: `0 0 24px ${RED}` },
+            { transform: centre(2.8), opacity: 0, borderColor: RED, boxShadow: `0 0 24px ${RED}` },
+          ], { duration: 650, easing: 'ease-out' });
+          // strong shake
           await I.animate([
             { transform: at(x, y, 1, 0) },
-            { transform: at(x - 14, y, 1, -8), offset: 0.15 },
-            { transform: at(x + 14, y, 1, 8), offset: 0.35 },
-            { transform: at(x - 10, y, 1, -6), offset: 0.55 },
-            { transform: at(x + 10, y, 1, 6), offset: 0.75 },
+            { transform: at(x - 18, y, 1.05, -10), offset: 0.12 },
+            { transform: at(x + 18, y, 1.05, 10), offset: 0.3 },
+            { transform: at(x - 14, y, 1.05, -7), offset: 0.48 },
+            { transform: at(x + 14, y, 1.05, 7), offset: 0.64 },
+            { transform: at(x - 7, y, 1, -3), offset: 0.8 },
             { transform: at(x, y, 1, 0) },
-          ], { duration: 500, easing: 'ease-in-out', fill: 'forwards' }).finished;
+          ], { duration: 650, easing: 'ease-in-out', fill: 'forwards' }).finished;
           const b = measure?.();      // where the Sign In button will be
           if (b) {
             const morph = { duration: 380, easing: 'cubic-bezier(.6, 0, .2, 1)', fill: 'forwards' };
             const span = I.firstElementChild;
             span.firstElementChild?.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
-            span.animate([{ borderRadius: '18px' }, { borderRadius: '8px' }], morph);
+            span.animate([
+              { borderRadius: '18px', backgroundColor: '#D9453B', boxShadow: '0 6px 16px rgba(217, 69, 59, .35)' },
+              { borderRadius: '8px', backgroundColor: '#FF5A1F', boxShadow: '0 4px 14px rgba(255, 90, 31, .35)' },
+            ], morph);
             await I.animate([
               { width: `${SIZE}px`, height: `${SIZE}px`, transform: at(x, y, 1, 0) },
               { width: `${b.w}px`, height: `${b.h}px`, transform: `translate(${b.x}px, ${b.y}px)` },

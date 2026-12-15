@@ -13,7 +13,7 @@ export function AuthProvider({ children }) {
   const [notice, setNotice] = useState('');
   const leaving = useRef(false);
 
-  const clear = useCallback((msg = '') => { setToken(null); setUser(null); setNotice(msg); qc.clear(); }, [qc]);
+  const clear = useCallback((msg = '') => { setToken(null); setUser(null); setNotice(msg); try { sessionStorage.removeItem('fixia.welcomed'); } catch { /* ignore */ } qc.clear(); }, [qc]);
 
   useEffect(() => {
     if (!getToken()) return;
@@ -27,7 +27,7 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('fixia:signed-out', on);
   }, [clear]);
 
-  const adopt = useCallback((token, u) => { setToken(token); setUser(u); setNotice(''); }, []);
+  const adopt = useCallback((token, u) => { setToken(token); setUser(u); setNotice(''); try { sessionStorage.setItem('fixia.welcomed', '1'); } catch { /* ignore */ } }, []);
   const login = useCallback(async (identifier, password) => { const d = await api('auth', { action: 'login', identifier, password }); adopt(d.token, d.user); return d.user; }, [adopt]);
   const refresh = useCallback(() => api('auth', { action: 'me' }).then((d) => { if (d.token) setToken(d.token); setUser(d.user); }), []);
   const logout = useCallback(async (reason) => {
