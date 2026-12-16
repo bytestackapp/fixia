@@ -31,10 +31,8 @@ export default function Provider() {
   const msg = useAct('bookings.create', { ...refetchAll, onSuccess: (d) => { setDlg(null); setForm({ listing: '', text: '', reason: '', details: '' }); if (d?.id) setChat({ id: d.id, with: { name: data?.provider.name || '' } }); } });
   const report = useAct('report.submit', { ...refetchAll, ok: 'Report received. Our team will review it within 24–48 hours.', onSuccess: () => setDlg(null) });
 
-  const goBack = () => (window.history.length > 1 ? nav(-1) : nav('/'));
-  const back = <div style={{ marginBottom: 'var(--s3)' }}><Button variant="secondary" size="sm" onClick={goBack}>← Back</Button></div>;
-  if (isLoading) return <>{back}<RowsSkeleton rows={2} /></>;
-  if (error) return <>{back}<ErrorState error={error} retry={error.status === 404 ? undefined : refetch} /></>;
+  if (isLoading) return <RowsSkeleton rows={2} />;
+  if (error) return <ErrorState error={error} retry={error.status === 404 ? undefined : refetch} />;
 
   const { provider: p, listings, reviews, saved, isOwn } = data;
   const where = [p.barangay, p.city, p.province].filter(Boolean).join(', ');
@@ -124,8 +122,6 @@ export default function Provider() {
           </>
         ) : <Empty title="No reviews yet">Only customers who completed a booking can leave a review.</Empty>}
       </section>
-
-      <div style={{ marginTop: 'var(--s4)' }}><Button variant="secondary" onClick={goBack}>← Back</Button></div>
 
       <Dialog open={dlg === 'book'} onClose={() => setDlg(null)} title={`Book ${p.name}`}>
         <p className="muted small">Agree on the details with the provider first (tap Message), then describe the job here so both of you have a record.</p>

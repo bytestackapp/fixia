@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { NavLink, Link, Outlet, useNavigate, useLocation as useRoute } from 'react-router-dom';
-import { House, Bookmark, LayoutGrid, ClipboardList, User, Bell, Search, LogOut, ShieldCheck, MessageCircle } from 'lucide-react';
+import { House, Bookmark, LayoutGrid, ClipboardList, User, Bell, Search, LogOut, ShieldCheck, MessageCircle, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../lib/auth.jsx';
 import { useCounts } from '../lib/queries.js';
 import { enablePush } from '../lib/push.js';
@@ -35,7 +35,15 @@ export default function Shell() {
   }, [unread, chat]);
   const go = useNavigate();
   const { pathname } = useRoute();
-  const [text, setText] = useState(''), [out, setOut] = useState(false);
+  const onProvider = pathname.startsWith('/p/');
+  const onHome = pathname === '/';
+  const goBack = () => (window.history.length > 1 ? go(-1) : go('/'));
+  const [text, setText] = useState(''), [out, setOut] = useState(false), [outBusy, setOutBusy] = useState(false);
+  async function signOut() {
+    if (outBusy) return;
+    setOutBusy(true);
+    await logout();
+  }
   // if this device already allowed notifications, keep its subscription fresh
   useEffect(() => { enablePush().catch(() => {}); }, []);
 
@@ -53,7 +61,11 @@ export default function Shell() {
       <DemoBanner />
 
       <header className="topbar">
-        <Link to="/" className="topbar__logo" aria-label="Fixia home">fix<span>ia</span></Link>
+        {onProvider
+          ? <button type="button" className="topbar__btn" onClick={goBack} aria-label="Back" title="Back"><ArrowLeft size={18} aria-hidden="true" /></button>
+          : onHome
+            ? <Link to="/" className="topbar__logo" aria-label="Fixia home">fix<span>ia</span></Link>
+            : <Link to="/" className="topbar__btn" aria-label="Home" title="Home"><House size={18} aria-hidden="true" /></Link>}
         {pathname.startsWith('/search') ? <span className="topbar__spacer" /> : (
           <form className="topbar__search" onSubmit={search} role="search">
             <Search size={15} aria-hidden="true" />
@@ -96,7 +108,7 @@ export default function Shell() {
       <MessageGate />
       <PullToRefresh />
       <PopupHost />
-      <Confirm open={out} title="Sign out?" confirmLabel="Sign out" danger onClose={() => setOut(false)} onConfirm={logout}>You will need to sign in again to use Fixia.</Confirm>
+      <Confirm open={out} title="Sign out?" confirmLabel={outBusy ? 'Signing out…' : 'Sign out'} danger busy={outBusy} onClose={() => !outBusy && setOut(false)} onConfirm={signOut}>You will need to sign in again to use Fixia.</Confirm>
     </div>
   );
 }

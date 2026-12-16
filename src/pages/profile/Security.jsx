@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { Lock } from 'lucide-react';
 import { useAct } from '../../lib/queries.js';
 import { useAuth } from '../../lib/auth.jsx';
 import { toast } from '../../lib/toast.jsx';
@@ -30,13 +31,17 @@ export default function Security() {
 
   return (
     <>
-      <form className="form" onSubmit={submit} noValidate>
-        <h2>Change password</h2>
-        <p className="muted small">Use at least 8 characters. Pick something you don't use anywhere else.</p>
-        <Field label="Current password" type="password" autoComplete="current-password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} />
-        <Field label="New password" type="password" autoComplete="new-password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} />
-        <Field label="Repeat new password" type="password" autoComplete="new-password" value={f.again} onChange={(e) => setF({ ...f, again: e.target.value })} />
-        <div><Button type="submit" loading={change.isPending}>Update password</Button></div>
+      <form className="stack stack--lg" style={{ maxWidth: 560 }} onSubmit={submit} noValidate>
+        <section className="sec" style={{ marginBottom: 0 }}>
+          <h2 className="sec__title"><Lock size={15} aria-hidden="true" /> Change password</h2>
+          <p className="muted small" style={{ marginBottom: 12 }}>Use at least 8 characters. Pick something you don't use anywhere else.</p>
+          <div className="stack">
+            <Field label="Current password" type="password" autoComplete="current-password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} />
+            <Field label="New password" type="password" autoComplete="new-password" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} />
+            <Field label="Repeat new password" type="password" autoComplete="new-password" value={f.again} onChange={(e) => setF({ ...f, again: e.target.value })} />
+            <div><Button type="submit" loading={change.isPending}>Update password</Button></div>
+          </div>
+        </section>
       </form>
 
       <Dialog open={done} onClose={finish} title="Password updated">

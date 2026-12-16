@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { User, Building2, Info } from 'lucide-react';
 import { useAuth } from '../../lib/auth.jsx';
 import { useAct } from '../../lib/queries.js';
 import { call } from '../../lib/api.js';
@@ -10,6 +11,10 @@ import Button from '../../components/ui/Button.jsx';
 import Dialog from '../../components/ui/Dialog.jsx';
 import PlaceFields from '../../components/PlaceFields.jsx';
 import OtpInput from '../../components/ui/OtpInput.jsx';
+
+/* small info icon shown after a locked field's label */
+const TIP = 'Send change request to update this detail.';
+const Tip = () => <span className="tip-ic" tabIndex={0} role="img" aria-label={TIP} data-tip-text={TIP}><Info size={13} aria-hidden="true" /></span>;
 
 export default function Edit({ data }) {
   const { user, refresh } = useAuth(); const isPro = user.role === 'provider';
@@ -22,20 +27,36 @@ export default function Edit({ data }) {
   const where = p ? [p.street, p.barangay, p.city, p.province].filter(Boolean).join(', ') : '';
   return (
     <div className="stack stack--lg">
-      <form className="form" onSubmit={submit} noValidate>
-        <h2>Information</h2>
-        <p className="muted small">Keep your contact details up to date.</p>
-        <div className="two"><Field label="First name" value={a.firstName} disabled /><Field label="Last name" value={a.lastName} disabled /></div>
-        <Field label="Username" value={a.username} disabled />
-        {isPro ? <Field label="Business name" value={p.bizName} disabled hint="To change this, send a change request below." /> : <Field label="Email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />}
-        {isPro && <Field label="Email" value={a.email} disabled hint="To change this, send a change request below." />}
-        {isPro && <Field label="Location" value={where || '—'} disabled hint="To change this, send a change request below." />}
-        <Field label="Mobile number" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} hint={isPro ? 'Shown to customers who tap Contact.' : undefined} />
-        {isPro && <Field as="textarea" label="About your business" maxLength={300} value={f.bizDesc} onChange={(e) => setF({ ...f, bizDesc: e.target.value })} />}
+      <form className="stack stack--lg" style={{ maxWidth: 560 }} onSubmit={submit} noValidate>
+        <section className="sec" style={{ marginBottom: 0 }}>
+          <h2 className="sec__title"><User size={15} aria-hidden="true" /> Information</h2>
+          <p className="muted small" style={{ marginBottom: 12 }}>Keep your contact details up to date.</p>
+          <div className="stack">
+            <div className="two"><Field label="First name" value={a.firstName} disabled /><Field label="Last name" value={a.lastName} disabled /></div>
+            <Field label="Username" value={a.username} disabled />
+            {isPro
+              ? <Field label={<>Email <Tip /></>} value={a.email} disabled />
+              : <Field label="Email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />}
+            <Field label="Mobile number" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} hint={isPro ? 'Shown to customers who tap Contact.' : undefined} />
+          </div>
+        </section>
+
+        {isPro && (
+          <section className="sec" style={{ marginBottom: 0 }}>
+            <h2 className="sec__title"><Building2 size={15} aria-hidden="true" /> Business details</h2>
+            <p className="muted small" style={{ marginBottom: 12 }}>Changes in business details are reviewed by our team. One request every 30 days. Choose “Multiple changes” if you need to change more than one thing.</p>
+            <div className="stack">
+              <Field label={<>Business name <Tip /></>} value={p.bizName} disabled />
+              <Field label={<>Location <Tip /></>} value={where || '—'} disabled />
+              <Field as="textarea" label="About your business" maxLength={300} value={f.bizDesc} onChange={(e) => setF({ ...f, bizDesc: e.target.value })} />
+              <div><Button type="button" variant="secondary" disabled={left > 0} onClick={() => setReq(true)}>{left > 0 ? `Available in ${left} day${left === 1 ? '' : 's'}` : 'Request a change'}</Button></div>
+            </div>
+          </section>
+        )}
+
         <div><Button type="submit" loading={save.isPending}>Save changes</Button></div>
       </form>
       {isPro && <VerifyEmail />}
-      {isPro && <div className="stack"><h3>Business details</h3><p className="muted small">Business name, email and location changes are reviewed by our team. One request every 30 days. Need to change more than one thing? Choose “Multiple changes” so everything goes in one request.</p><div><Button variant="secondary" disabled={left > 0} onClick={() => setReq(true)}>{left > 0 ? `Available in ${left} day${left === 1 ? '' : 's'}` : 'Request a change'}</Button></div></div>}
       {isPro && <ChangeDialog open={req} onClose={() => setReq(false)} current={{ biz: p.bizName, email: a.email, loc: where }} />}
     </div>
   );
@@ -182,4 +203,3 @@ function VerifyEmail() {
     </div>
   );
 }
-

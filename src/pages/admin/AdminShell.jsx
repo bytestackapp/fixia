@@ -10,7 +10,12 @@ const NAV = [['', 'Overview'], ['pending', 'Applications', 'pending'], ['prereg'
 
 export default function AdminShell() {
   const { logout } = useAuth(); const nav = useNavigate();
-  const [out, setOut] = useState(false);
+  const [out, setOut] = useState(false), [outBusy, setOutBusy] = useState(false);
+  async function signOut() {
+    if (outBusy) return;
+    setOutBusy(true);
+    await logout();
+  }
   const d = useAdm('dash').data || {};
   const viewApp = () => { sessionStorage.setItem('fixia.adminView', '1'); nav('/'); };
   return (
@@ -28,7 +33,7 @@ export default function AdminShell() {
       </nav>
       <main id="main" className="amain"><Outlet /></main>
       <PullToRefresh />
-      <Confirm open={out} title="Sign out?" confirmLabel="Sign out" danger onClose={() => setOut(false)} onConfirm={logout}>You will need to sign in again to use the admin console.</Confirm>
+      <Confirm open={out} title="Sign out?" confirmLabel={outBusy ? 'Signing out…' : 'Sign out'} danger busy={outBusy} onClose={() => !outBusy && setOut(false)} onConfirm={signOut}>You will need to sign in again to use the admin console.</Confirm>
     </div>
   );
 }

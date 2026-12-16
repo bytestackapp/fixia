@@ -36,7 +36,7 @@ export default function Inbox() {
       <header className="page-head"><h1>Messages</h1><p>Your conversations with providers and customers. Swipe a chat far to the left to delete it.</p></header>
       {items.length > 0 && (
         <div className="cluster" style={{ marginBottom: 'var(--s4)' }}>
-          <Button size="sm" variant="secondary" loading={readAll.isPending} disabled={!items.some((m) => m.unread)} onClick={() => readAll.mutate({})}><CheckCheck size={14} aria-hidden="true" /> Read all</Button>
+          <Button size="sm" variant="secondary" loading={readAll.isPending} disabled={!items.some((m) => m.unread)} onClick={() => readAll.mutate({})}>{!readAll.isPending && <CheckCheck size={14} aria-hidden="true" />} Read all</Button>
           <Button size="sm" variant="danger" onClick={() => setAsk({ kind: 'all' })}><Trash2 size={14} aria-hidden="true" /> Delete all</Button>
         </div>
       )}
