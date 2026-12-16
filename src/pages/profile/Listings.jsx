@@ -39,10 +39,6 @@ export default function Listings() {
   return (
     <div className="stack">
       {!data.approved && <div className="banner banner--warn"><h3>Listings unlock after approval</h3><p>You can add services once our team approves your account.</p></div>}
-      <div className="cluster" style={{ justifyContent: 'space-between' }}>
-        <span className="muted small">{used} of {data.limit >= 999 ? 'unlimited' : data.limit} listings used</span>
-        <Button disabled={!data.approved || full} onClick={() => setForm(blank)}>Add a service</Button>
-      </div>
       {!data.items.length ? <Empty title="No services yet">Customers find you through your listings. Add your first one.</Empty> : (
         <ul className="rows">{data.items.map((l) => (
           <li key={l.id} className="row">
@@ -52,6 +48,10 @@ export default function Listings() {
             <div className="cluster"><Button size="sm" variant="secondary" onClick={() => setForm(l)}>Edit</Button><Button size="sm" variant="quiet" onClick={() => setDel(l)}>Delete</Button></div>
           </li>))}</ul>
       )}
+      <div className="cluster" style={{ justifyContent: 'space-between' }}>
+        <Button disabled={!data.approved || full} onClick={() => setForm(blank)}>Add a service</Button>
+        <span className="muted small">{used} of {data.limit >= 999 ? 'unlimited' : data.limit} listings used</span>
+      </div>
       <Dialog open={!!form} onClose={() => setForm(null)} title={form?.id ? 'Edit service' : 'New service'}>
         {form && <form className="stack" noValidate onSubmit={(e) => { e.preventDefault(); save.mutate(form); }}>
           <Field label="Title" placeholder="e.g. Aircon cleaning" maxLength={100} value={form.title} onChange={set('title')} />
