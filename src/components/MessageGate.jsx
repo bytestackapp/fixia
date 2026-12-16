@@ -28,7 +28,7 @@ export default function MessageGate() {
     setBusy(false);
   }
   return (
-    <Dialog open={!!m} onClose={() => {}} title={m?.title || ''} label="Message from Fixia">
+    <Dialog open={!!m} onClose={() => {}} title={m?.title || ''} label="Message from Fixia" noSwipe>
       {m && <>
         <p style={{ whiteSpace: 'pre-wrap' }}>{m.body}</p>
         <div className="dlg__actions"><Button loading={busy} onClick={ack}>{goServices ? 'Add services' : 'Got it'}</Button>{data.items.length > 1 && <span className="small muted">{data.items.length - 1} more after this</span>}</div>

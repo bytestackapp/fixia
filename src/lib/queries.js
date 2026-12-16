@@ -1,17 +1,26 @@
-import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
+import { useQuery, useInfiniteQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { call } from './api.js';
 import { toast } from './toast.jsx';
 
 export const useHome = (loc) => useQuery({ queryKey: ['home', loc], queryFn: () => call('home', loc), staleTime: 60_000 });
 export const useProviders = (params) => useQuery({ queryKey: ['providers', params], queryFn: () => call('providers.list', params), placeholderData: keepPreviousData });
 export const useProvider = (id) => useQuery({ queryKey: ['provider', id], queryFn: () => call('providers.get', { id }) });
-export const useSaved = () => useQuery({ queryKey: ['saved'], queryFn: () => call('saved.list') });
+export const SAVED_PAGE = 12;
+export const useSaved = () => useInfiniteQuery({
+  queryKey: ['saved'],
+  queryFn: ({ pageParam }) => call('saved.list', { limit: SAVED_PAGE, offset: pageParam }),
+  initialPageParam: 0,
+  getNextPageParam: (last) => (last.hasMore ? last.next : undefined),
+});
 
 export function useToggleSave(id) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (saved) => call('saved.set', { providerId: id, saved }),
-    onMutate: (saved) => qc.setQueryData(['provider', id], (d) => (d ? { ...d, saved } : d)),   // instant feedback
+    onMutate: (saved) => {
+      qc.setQueryData(['provider', id], (d) => (d ? { ...d, saved } : d));   // instant feedback
+      toast(saved ? 'Saved. Find it in your Saved tab.' : 'Removed from saved.', saved ? 'ok' : 'info');
+    },
     onError: (e, saved) => { qc.setQueryData(['provider', id], (d) => (d ? { ...d, saved: !saved } : d)); toast(e.message, 'error'); },
     onSettled: () => qc.invalidateQueries({ queryKey: ['saved'] }),
   });

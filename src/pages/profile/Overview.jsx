@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Gift, House, Search, LayoutGrid, Crown, ChevronRight } from 'lucide-react';
+import { Gift, House, Search, LayoutGrid, Crown, ChevronRight, User, MapPin, Mail, Phone, CalendarDays, BadgeCheck, Info, Zap } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { call } from '../../lib/api.js';
 import { useAuth } from '../../lib/auth.jsx';
@@ -9,6 +9,8 @@ import { shrink } from '../../lib/image.js';
 import { fdate, daysLeft } from '../../lib/format.js';
 import Avatar from '../../components/Avatar.jsx';
 import { Confirm } from '../../components/ui/Dialog.jsx';
+
+const Ic = ({ i: Icon }) => <span className="info-ic"><Icon size={14} aria-hidden="true" /></span>;
 
 export default function Overview({ data }) {
   const { refresh } = useAuth(); const qc = useQueryClient();
@@ -41,14 +43,16 @@ export default function Overview({ data }) {
             <Confirm open={ask} title="Remove your photo?" confirmLabel="Remove" danger busy={busy} onClose={() => setAsk(false)} onConfirm={removePhoto}>Your photo will be deleted and the app will show a badge with your first letter instead.</Confirm>
           </span></div></div>
       </div>
-      <section className="sec" style={{ marginBottom: 0 }}><h2 className="sec__title">Basic Info</h2>
-      <dl className="defs" style={{ margin: 0 }}>
-        {p && <><dt>Name</dt><dd>{a.firstName} {a.lastName}</dd><dt>Location</dt><dd>{[p.street, p.barangay, p.city, p.province].filter(Boolean).join(', ') || '—'}</dd></>}
-        <dt>Email</dt><dd>{a.email}</dd><dt>Phone</dt><dd>{a.phone || '—'}</dd><dt>Member since</dt><dd>{fdate(a.createdAt)}</dd>
-        <dt>Plan</dt><dd>{plan?.name || 'Free'}{a.subscriptionEnd ? ` · ${left} day${left === 1 ? '' : 's'} left` : plan?.period === 'lifetime' ? ' · lifetime' : ''}</dd>
+      <section className="sec" style={{ marginBottom: 0 }}><h2 className="sec__title"><Info size={15} aria-hidden="true" /> Basic Info</h2>
+      <dl className="defs defs--icons" style={{ margin: 0 }}>
+        {p && <><dt><Ic i={User} />Name</dt><dd>{a.firstName} {a.lastName}</dd><dt><Ic i={MapPin} />Location</dt><dd>{[p.street, p.barangay, p.city, p.province].filter(Boolean).join(', ') || '—'}</dd></>}
+        <dt><Ic i={Mail} />Email</dt><dd>{a.email}</dd>
+        <dt><Ic i={Phone} />Phone</dt><dd>{a.phone || '—'}</dd>
+        <dt><Ic i={CalendarDays} />Member since</dt><dd>{fdate(a.createdAt)}</dd>
+        <dt><Ic i={BadgeCheck} />Plan</dt><dd>{plan?.name || 'Free'}{a.subscriptionEnd ? ` · ${left} day${left === 1 ? '' : 's'} left` : plan?.period === 'lifetime' ? ' · lifetime' : ''}</dd>
       </dl></section>
       <section className="sec" style={{ marginBottom: 0 }}>
-        <h2 className="sec__title">Quick Actions</h2>
+        <h2 className="sec__title"><Zap size={15} aria-hidden="true" /> Quick Actions</h2>
         {data.referral && <Link className="menu-item" to="/profile?tab=referral">
           <span className="menu-icon" style={{ background: 'var(--brand-light)', color: 'var(--brand)' }}><Gift size={18} aria-hidden="true" /></span>
           <span className="menu-label">Referral Program</span>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useLayoutEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { House, ChevronRight } from 'lucide-react';
 import { CATEGORIES, CAT_ICONS } from '../lib/categories.js';
@@ -6,6 +6,13 @@ import Dialog from '../components/ui/Dialog.jsx';
 
 export default function Browse() {
   const [open, setOpen] = useState('');
+  const grid = useRef(null);
+  // cards in the same row start together, each row starts a little after the one above
+  useLayoutEffect(() => {
+    const g = grid.current; if (!g) return;
+    const cols = getComputedStyle(g).gridTemplateColumns.split(' ').length || 1;
+    [...g.children].forEach((c, i) => { c.style.animationDelay = `${Math.floor(i / cols) * 90}ms`; });
+  }, []);
   const cat = CATEGORIES.find((c) => c.key === open);
   const close = () => setOpen('');
 
@@ -15,7 +22,7 @@ export default function Browse() {
         <h1>Browse</h1>
         <p>Pick a category, then the exact service you need.</p>
       </header>
-      <div className="cat-grid">
+      <div className="cat-grid" ref={grid}>
         {CATEGORIES.map((c) => {
           const Icon = CAT_ICONS[c.key] || House;
           return (

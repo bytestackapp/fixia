@@ -540,3 +540,40 @@ img, svg, video, canvas { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   .main > *, .amain > *, .rows > li { animation: none; }
 }
+
+/* Browse: category cards slide up and fade in, row by row */
+@keyframes catIn { from { opacity: 0; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+.cat-grid .cat-card { animation: catIn .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+@media (prefers-reduced-motion: reduce) { .cat-grid .cat-card { animation: none; } }
+
+/* Saved: items slide up one after another, each starting before the previous one finishes */
+@keyframes savedIn { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+.rows--stagger > li { animation: savedIn .4s cubic-bezier(.2, .8, .2, 1) backwards; }
+@media (prefers-reduced-motion: reduce) { .rows--stagger > li { animation: none; } }
+
+/* Home: featured cards slide up row by row (2 per row on phones, 4 on desktop) */
+.featured--in > li { animation: savedIn .45s cubic-bezier(.2, .8, .2, 1) backwards; }
+.featured--in > li:nth-child(n+3):nth-child(-n+4) { animation-delay: 90ms; }
+.featured--in > li:nth-child(n+5):nth-child(-n+6) { animation-delay: 180ms; }
+.featured--in > li:nth-child(n+7) { animation-delay: 270ms; }
+@media (min-width: 900px) {
+  .featured--in > li:nth-child(n+1):nth-child(-n+4) { animation-delay: 0ms; }
+  .featured--in > li:nth-child(n+5):nth-child(-n+8) { animation-delay: 90ms; }
+}
+@media (prefers-reduced-motion: reduce) { .featured--in > li { animation: none; } }
+
+/* Profile > Overview: icons in Basic Info */
+.defs--icons { align-items: center; gap: 12px var(--s4); }
+.defs--icons dt { display: flex; align-items: center; gap: 10px; }
+.info-ic { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 8px; background: var(--brand-light); color: var(--brand); }
+
+/* Profile > Overview: light orange hint at the top of the avatar block, same as the provider page */
+.ptab .profile-head { background: linear-gradient(180deg, var(--brand-light) 0%, var(--card) 70%); }
+
+/* Profile blocks: orange header icon, black title, slightly bigger */
+.ptab h2.sec__title { font-size: .90rem; color: var(--text) !important; }
+.ptab .sec__title svg { color: var(--brand); width: 17px; height: 17px; }
+
+/* Provider page blocks: orange header icon, black title, slightly bigger (same as Profile) */
+.main h2.sec__title { font-size: .90rem; color: var(--text) !important; }
+.main h2.sec__title svg { color: var(--brand) !important; width: 17px; height: 17px; }

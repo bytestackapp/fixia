@@ -2,10 +2,10 @@ import { Link } from 'react-router-dom';
 import Avatar from './Avatar.jsx';
 import Rating from './Rating.jsx';
 
-export default function ProviderRow({ p }) {
+export default function ProviderRow({ p, delay }) {
   const where = [p.city, p.province].filter(Boolean).join(', ');
   return (
-    <li>
+    <li style={delay != null ? { animationDelay: `${delay}ms` } : undefined}>
       <Link to={`/p/${p.id}`} className="prow">
         <Avatar name={p.name} url={p.avatarUrl} />
         <span className="prow__main">

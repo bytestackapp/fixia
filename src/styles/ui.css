@@ -202,7 +202,7 @@ button.sub-card { width: 100%; text-align: left; cursor: pointer; }
 
 /* Dialog: bottom sheet on phones, centred card on desktop */
 .dlg { border: 0; padding: 0; background: var(--card); color: var(--text); width: 100%; max-width: 100%; margin: auto 0 0; border-radius: var(--r-lg) var(--r-lg) 0 0; max-height: 92dvh; box-shadow: var(--shadow-lg); }
-.dlg[open] { animation: slideUp .3s ease; }
+.dlg[open] { animation: slideUp .3s ease; overscroll-behavior: contain; }
 .dlg::backdrop { background: rgba(17, 24, 39, .45); backdrop-filter: blur(3px); }
 .dlg__body { display: grid; gap: var(--s4); padding: var(--s3) var(--s5) calc(var(--s5) + var(--safe-bottom)); }
 .dlg__body::before { content: ''; justify-self: center; width: 36px; height: 4px; border-radius: 2px; background: var(--line-strong); margin-bottom: var(--s1); }
