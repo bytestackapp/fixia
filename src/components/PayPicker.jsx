@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CreditCard, Landmark, Info } from 'lucide-react';
 import { PROVIDERS, MANUAL } from '../lib/fees.js';
 
 // image file names in public/images (the image supplies its own padding)
@@ -18,16 +19,33 @@ function Opt({ id, logo, name, on, onPick }) {
 export default function PayPicker({ fees, method, onPick, manual = true }) {
   return (
     <>
-      <fieldset className="plans plans--methods">
-        <legend className="plans__legend">Pay online <span className="muted small" style={{ fontWeight: 400 }}>— with processing fee, instant activation</span></legend>
-        {fees.map((f) => <Opt key={f.key} id={f.key} logo={f.provider} name={PROVIDERS[f.provider]} on={method === f.key} onPick={onPick} />)}
-      </fieldset>
-      {manual && (
+      <section className="sec pay-panel">
+        <h2 className="sec__title"><CreditCard size={15} aria-hidden="true" /> Pay online</h2>
+        <p className="small muted">With processing fee, instant activation.</p>
         <fieldset className="plans plans--methods">
-          <legend className="plans__legend">Pay manually <span className="muted small" style={{ fontWeight: 400 }}>— without processing fee, requires admin review</span></legend>
-          {MANUAL.map(([k, n]) => <Opt key={k} id={k} logo={k} name={n} on={method === k} onPick={onPick} />)}
+          <legend className="sr-only">Pay online</legend>
+          {fees.map((f) => <Opt key={f.key} id={f.key} logo={f.provider} name={PROVIDERS[f.provider]} on={method === f.key} onPick={onPick} />)}
         </fieldset>
+      </section>
+      {manual && (
+        <section className="sec pay-panel">
+          <h2 className="sec__title"><Landmark size={15} aria-hidden="true" /> Pay manually</h2>
+          <p className="small muted">Without processing fee, requires admin review.</p>
+          <fieldset className="plans plans--methods">
+            <legend className="sr-only">Pay manually</legend>
+            {MANUAL.map(([k, n]) => <Opt key={k} id={k} logo={k} name={n} on={method === k} onPick={onPick} />)}
+          </fieldset>
+        </section>
       )}
     </>
+  );
+}
+
+export function PayNote({ children }) {
+  return (
+    <section className="sec pay-panel">
+      <h2 className="sec__title"><Info size={15} aria-hidden="true" /> Note</h2>
+      <p className="small muted pay-note__text">{children}</p>
+    </section>
   );
 }

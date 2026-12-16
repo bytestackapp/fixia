@@ -13,7 +13,7 @@ import PlanPicker from '../components/PlanPicker.jsx';
 import PlaceFields from '../components/PlaceFields.jsx';
 import OtpInput from '../components/ui/OtpInput.jsx';
 import Turnstile from '../components/Turnstile.jsx';
-import PayPicker from '../components/PayPicker.jsx';
+import PayPicker, { PayNote } from '../components/PayPicker.jsx';
 import { useFees, calcFee, money, MANUAL } from '../lib/fees.js';
 import { DocDialog } from './Info.jsx';
 import Dialog from '../components/ui/Dialog.jsx';
@@ -250,11 +250,11 @@ function PayStep({ plan, busy, actionLabel, onBack, onPay }) {
       {step === 0 && (
         <>
           {fees ? <PayPicker fees={fees} method={method} onPick={pick} /> : <div className="skeleton" style={{ height: 120 }} />}
-          <p className="small muted">
+          <PayNote>
             {manual
               ? <>Manual payments have no processing fee.<br />Your account will be created. Your plan will activate once our team approves your payment.</>
               : <>Online payments are subject to processing fees and VAT charged by the payment provider. These charges are not collected by Fixia.<br />Your account is created after your payment is confirmed.</>}
-          </p>
+          </PayNote>
           <div className="vf-actions"><Button onClick={next} loading={busy} disabled={!method}>Pay now</Button><Button variant="secondary" disabled={busy} onClick={onBack}>Back</Button></div>
         </>
       )}
@@ -326,11 +326,26 @@ function ReviewNotice({ open, text, onDone }) {
 
 function AgreeNote({ checked, onChange }) {
   const [doc, setDoc] = useState(null);
-  const link = (k, t) => <button type="button" className="linkbtn" onClick={() => setDoc(k)}>{t}</button>;
+  const [seen, setSeen] = usePersist('agreeSeen', { terms: false, privacy: false });
+  const ready = seen.terms && seen.privacy;
+  const open = (k) => { setSeen((s) => ({ ...s, [k]: true })); setDoc(k); };
+  const link = (k, t) => <button type="button" className="linkbtn" onClick={() => open(k)}>{t}</button>;
   return (
     <>
-      <label className="check check--top">
-        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      <label className="check check--top" style={{ gap: 5 }}>
+        <input
+          type="checkbox"
+          checked={checked}
+          aria-disabled={!ready && !checked ? 'true' : undefined}
+          style={!ready && !checked ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
+          onChange={(e) => {
+            if (!ready && e.target.checked) {
+              toast('Please read the Terms of service and Privacy policy first.', 'error');
+              return;
+            }
+            onChange(e.target.checked);
+          }}
+        />
         <span className="small">I agree to the {link('terms', 'Terms of service')} and {link('privacy', 'Privacy policy')}.</span>
       </label>
       <DocDialog doc={doc} onClose={() => setDoc(null)} />

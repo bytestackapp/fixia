@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
+import { Receipt } from 'lucide-react';
 import { call } from '../lib/api.js';
 import { useProfile } from '../lib/queries.js';
 import { toast } from '../lib/toast.jsx';
@@ -9,7 +10,7 @@ import { useFees, calcFee, money, MANUAL } from '../lib/fees.js';
 import Button from '../components/ui/Button.jsx';
 import Field from '../components/ui/Field.jsx';
 import Dialog from '../components/ui/Dialog.jsx';
-import PayPicker from '../components/PayPicker.jsx';
+import PayPicker, { PayNote } from '../components/PayPicker.jsx';
 import { ErrorState } from '../components/States.jsx';
 
 export default function BoostCheckout() {
@@ -67,7 +68,9 @@ export default function BoostCheckout() {
       <header className="page-head"><h1>Feature my shop</h1></header>
       <div className="stack stack--lg" style={{ maxWidth: 560 }}>
         <div className="sec sec--tint" style={{ marginBottom: 0 }}>
-          <dl className="defs" style={{ marginTop: 0 }}>
+          <h2 className="sec__title"><Receipt size={15} aria-hidden="true" /> Order summary</h2>
+          <p className="small muted">Review below boost details.</p>
+          <dl className="defs" style={{ marginTop: 8, paddingLeft: 12 }}>
             <dt>Item</dt><dd>Featured boost ({f.boostQuota} appearance{f.boostQuota === 1 ? '' : 's'})</dd>
             <dt>Price</dt><dd className="num">{peso(price)}</dd>
             <dt>Processing fee</dt><dd className="num">{money(fee)}</dd>
@@ -76,11 +79,11 @@ export default function BoostCheckout() {
           </dl>
         </div>
         {fees ? <PayPicker fees={fees} method={method} onPick={setMethod} /> : <div className="skeleton" style={{ height: 120 }} />}
-        <p className="small muted">
+        <PayNote>
           {manual
             ? 'Manual payments have no processing fee. Your shop is featured again once our team approves your payment.'
             : 'Online payments include a processing fee and VAT. These charges are required by the payment provider and are not collected by Fixia. Your shop is featured again as soon as the payment is confirmed.'}
-        </p>
+        </PayNote>
         <div className="cluster"><Button onClick={go} loading={busy && !qr} disabled={!method}>Pay now</Button><Link className="btn btn--quiet" to="/profile?tab=plan">Not now</Link></div>
       </div>
 

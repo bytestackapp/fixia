@@ -577,3 +577,28 @@ img, svg, video, canvas { max-width: 100%; }
 /* Provider page blocks: orange header icon, black title, slightly bigger (same as Profile) */
 .main h2.sec__title { font-size: .90rem; color: var(--text) !important; }
 .main h2.sec__title svg { color: var(--brand) !important; width: 17px; height: 17px; }
+
+/* Payment: top block with a hint of orange (same as provider and profile pages) */
+.paycard { background: linear-gradient(180deg, var(--brand-light) 0%, var(--card) 70%); border: 1px solid var(--line); box-shadow: var(--shadow-sm); color: var(--text); }
+.paycard__label { color: var(--text-3); }
+.paycard__name { color: var(--navy); }
+.paycard__price { color: var(--navy); }
+.paycard__price small { color: var(--text-3); }
+.paycard__rows { border-top: 1px solid var(--line); }
+.paycard__rows dt { color: var(--text-3); }
+.paycard__rows dd { color: var(--text); }
+.paycard__rows .total { color: var(--text); }
+.paycard__rows .total dd { color: var(--brand); }
+
+/* Payment: Pay online / Pay manually panels */
+.pay-panel { margin-bottom: 0; }
+.pay-panel h2.sec__title { font-size: .90rem; color: var(--text); margin-bottom: 4px; }
+.pay-panel h2.sec__title svg { color: var(--brand); width: 17px; height: 17px; }
+.pay-panel > p { margin-bottom: 12px; }
+.pay-panel .plans--methods { gap: 8px; }
+.pay-panel .plans--methods .pm__logo { max-width: 72px; }
+.pay-panel .plans--methods .pm__fallback { max-width: 76px; }
+.pay-panel > p.pay-note__text { margin-bottom: 0; }
+
+/* Browse: category cards with a hint of orange (same as provider and profile pages) */
+.cat-card { background: linear-gradient(180deg, var(--brand-light) 0%, var(--card) 50%); }
