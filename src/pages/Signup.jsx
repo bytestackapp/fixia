@@ -346,7 +346,7 @@ function AgreeNote({ checked, onChange }) {
             onChange(e.target.checked);
           }}
         />
-        <span className="small">I agree to the {link('terms', 'Terms of service')} and {link('privacy', 'Privacy policy')}.</span>
+        <span className="small">I confirm that I have read and agree to the {link('terms', 'Terms of service')} and {link('privacy', 'Privacy policy')}.</span>
       </label>
       <DocDialog doc={doc} onClose={() => setDoc(null)} />
     </>
